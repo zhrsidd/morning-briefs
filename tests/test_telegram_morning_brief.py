@@ -1,0 +1,80 @@
+"""Offline regression checks for the Telegram morning summary."""
+import importlib.util
+from datetime import date
+from pathlib import Path
+import unittest
+
+MODULE = Path(__file__).resolve().parents[1] / "scripts" / "telegram_morning_brief.py"
+SPEC = importlib.util.spec_from_file_location("telegram_morning_brief", MODULE)
+brief = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(brief)
+
+
+def task(title, when=None, priority="Medium", kind="due"):
+    return {"title": title, "date": when, "priority": priority, "kind": kind}
+
+
+class MorningBriefTests(unittest.TestCase):
+    def setUp(self):
+        self.today = date(2026, 11, 4)
+
+    def test_completed_and_done_tasks_are_not_included(self):
+        for props in (
+            {"Completed": {"checkbox": True}},
+            {"Completed": {"checkbox": False}, "Status": {"select": {"name": "Done"}}},
+        ):
+            self.assertIsNone(brief.extract_task({"properties": props}))
+
+    def test_dated_and_undated_tasks(self):
+        entries = [
+            task("Past", date(2026, 11, 3)),
+            task("Today", self.today),
+            task("Tomorrow", date(2026, 11, 5)),
+            task("Next week", date(2026, 11, 11)),
+            task("Later", date(2026, 11, 16)),
+            task("Too far away", date(2026, 12, 1)),
+            task("Undated, high priority", priority="High"),
+            task("Undated, low priority", priority="Low"),
+        ]
+        grouped = brief.group_tasks(entries, self.today)
+        self.assertEqual([x["title"] for x in grouped["overdue"]], ["Past"])
+        self.assertEqual([x["title"] for x in grouped["today"]], ["Today"])
+        self.assertEqual(len(grouped["week"]), 2)
+        self.assertEqual([x["title"] for x in grouped["later"]], ["Later"])
+        self.assertEqual(len(grouped["undated_high"]), 1)
+
+    def test_extract_task_prefers_earlier_scheduled_event(self):
+        page = {"properties": {
+            "Task Name": {"title": [{"plain_text": "Maths test"}]},
+            "Completed": {"checkbox": False},
+            "Status": {"select": {"name": "To Do"}},
+            "Priority": {"select": {"name": "High"}},
+            "Due Date": {"date": {"start": "2026-11-07"}},
+            "Scheduled Date": {"date": {"start": "2026-11-05"}},
+        }}
+        record = brief.extract_task(page)
+        self.assertEqual(record["date"], date(2026, 11, 5))
+        self.assertEqual(record["kind"], "scheduled")
+        self.assertEqual(record["priority"], "High")
+
+    def test_iso_timestamp_converts_to_qatar_date(self):
+        # 22:30 UTC is already the next calendar day in Doha.
+        self.assertEqual(brief.notion_date({"start": "2026-11-03T22:30:00Z"}), date(2026, 11, 4))
+
+    def test_no_tasks_digest_is_honest(self):
+        msg = brief.build_digest([], self.today)
+        self.assertIn("No overdue or dated tasks", msg)
+        self.assertIn("Notion snapshot", msg)
+        self.assertLess(len(msg), 4096)
+
+    def test_long_titles_are_bounded(self):
+        msg = brief.build_digest(
+            [task("Long task " * 200, self.today) for _ in range(90)],
+            self.today,
+        )
+        self.assertLessEqual(len(msg), 3900)
+        self.assertIn("…and", msg)
+
+
+if __name__ == "__main__":
+    unittest.main()
