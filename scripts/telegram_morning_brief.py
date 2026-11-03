@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Send a small read-only Notion Master Tasks digest to one Telegram chat."""
+from __future__ import annotations
+
+import argparse
+from datetime import date, datetime, timedelta
+import html
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from zoneinfo import ZoneInfo
+
+NOTION_SOURCE_ID = "00000000-aaaa-bbbb-cccc-000000000000"
+NOTION_DB_URL = "https://app.notion.com/p/REDACTED_NOTION_DB_ID"
+NOTION_VERSION = "2025-09-03"
+QATAR = ZoneInfo("Asia/Qatar")
+
+
+def post_json(url: str, payload: dict, headers: dict[str, str]) -> dict:
+    request = urllib.request.Request(
+        url, data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", **headers}, method="POST"
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            data = json.load(response)
+    except urllib.error.HTTPError as exc:
+        # No raw URLs or request payloads in logs: Telegram URLs contain bot tokens.
+        raise RuntimeError(f"Upstream API returned HTTP {exc.code}.") from None
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        raise RuntimeError("Upstream API could not be reached or returned invalid JSON.") from None
+    if not isinstance(data, dict):
+        raise RuntimeError("Unexpected upstream API response.")
+    return data
+
+
+def notion_date(obj: dict | None) -> date | None:
+    if not obj or not obj.get("start"):
+        return None
+    raw = obj["start"]
+    try:
+        if "T" in raw:
+            return datetime.fromisoformat(raw.replace("Z", "+00:00")).astimezone(QATAR).date()
+        return date.fromisoformat(raw[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def plain_title(prop: dict) -> str:
+    return "".join(part.get("plain_text", "") for part in prop.get("title", [])) or "Untitled task"
+
+
+def extract_task(page: dict) -> dict | None:
+    props = page.get("properties") or {}
+    if (props.get("Completed") or {}).get("checkbox"):
+        return None
+    status = ((props.get("Status") or {}).get("select") or {}).get("name", "")
+    if status == "Done":
+        return None
+    due = notion_date((props.get("Due Date") or {}).get("date"))
+    scheduled = notion_date((props.get("Scheduled Date") or {}).get("date"))
+    priority = ((props.get("Priority") or {}).get("select") or {}).get("name", "Medium")
+    if priority not in ("High", "Medium", "Low"):
+        priority = "Medium"
+    title = plain_title(props.get("Task Name") or {}).strip()
+    if not title:
+        title = "Untitled task"
+    # If both dates exist, the first occurrence is the next actionable point.
+    if due and scheduled:
+        when, kind = (scheduled, "scheduled") if scheduled < due else (due, "due")
+    elif due:
+        when, kind = due, "due"
+    elif scheduled:
+        when, kind = scheduled, "scheduled"
+    else:
+        when, kind = None, ""
+    return {"title": title, "date": when, "kind": kind, "priority": priority}
+
+
+def get_tasks(notion_token: str) -> list[dict]:
+    headers = {
+        "Authorization": f"Bearer {notion_token}",
+        "Notion-Version": NOTION_VERSION
+    }
+    endpoint = f"https://api.notion.com/v1/data_sources/{NOTION_SOURCE_ID}/query"
+    cursor = None
+    tasks = []
+    for _ in range(25):  # maximum 2,500 active tasks
+        payload = {"page_size": 100, "filter": {"property": "Completed", "checkbox": {"equals": False}}}
+        if cursor:
+            payload["start_cursor"] = cursor
+        result = post_json(endpoint, payload, headers)
+        for page in result.get("results", []):
+            if task := extract_task(page):
+                tasks.append(task)
+        if not result.get("has_more"):
+            return tasks
+        cursor = result.get("next_cursor")
+        if not cursor:
+            raise RuntimeError("Notion returned an incomplete paginated response.")
+    raise RuntimeError("More than 2,500 active tasks; refusing a partial summary.")
+
+
+def group_tasks(tasks: list[dict], today: date) -> dict[str, list[dict]]:
+    buckets: dict[str, list[dict]] = {
+        "overdue": [], "today": [], "week": [], "later": [], "undated_high": []
+    }
+    for task in tasks:
+        when = task["date"]
+        if when is None:
+            if task["priority"] == "High":
+                buckets["undated_high"].append(task)
+        elif when < today:
+            buckets["overdue"].append(task)
+        elif when == today:
+            buckets["today"].append(task)
+        elif when <= today + timedelta(days=7):
+            buckets["week"].append(task)
+        elif when <= today + timedelta(days=14):
+            buckets["later"].append(task)
+    order = {"High": 0, "Medium": 1, "Low": 2}
+    for entries in buckets.values():
+        entries.sort(key=lambda t: (t["date"] or date.max, order[t["priority"]], t["title"].lower()))
+    return buckets
+
+
+def display_task(task: dict) -> str:
+    name = " ".join(task["title"].split())
+    if len(name) > 95:
+        name = name[:92].rstrip() + "…"
+    prefix = "🔴 " if task["priority"] == "High" else ""
+    when = task["date"]
+    suffix = f" ({when.strftime('%a %d %b')}, {task['kind']})" if when else " (no date)"
+    return "• " + prefix + name + suffix
+
+
+def build_digest(tasks: list[dict], today: date) -> str:
+    buckets = group_tasks(tasks, today)
+    lines = [f"📚 Morning briefing • {today.strftime('%a %d %b %Y')}",
+             "Based on your current Notion Master Tasks."]
+    sections = [
+        ("🚨 Overdue", "overdue", 8),
+        ("📍 Today", "today", 8),
+        ("🗓 Next 7 days", "week", 12),
+        ("🔭 8–14 days ahead", "later", 6),
+        ("⚠️ High-priority tasks without dates", "undated_high", 4)
+    ]
+    anything = False
+    for title, key, limit in sections:
+        group = buckets[key]
+        if not group:
+            continue
+        anything = True
+        lines.extend(["", title])
+        lines.extend(display_task(item) for item in group[:limit])
+        if len(group) > limit:
+            lines.append(f"…and {len(group) - limit} more in Notion.")
+    if not anything:
+        lines.extend(["", "No overdue or dated tasks in the next 14 days, "
+                      "and no undated high-priority tasks."])
+    lines.extend(["", "📝 Full task list: " + NOTION_DB_URL,
+                  "Note: This is a Notion snapshot, not the full ChatGPT email digest."])
+    message = "\n".join(lines)
+    return message if len(message) <= 3900 else message[:3820].rstrip() + "\n…See Notion for the complete list."
+
+
+def send_telegram(token: str, chat_id: str, message: str) -> None:
+    response = post_json(
+        f"https://api.telegram.org/bot{token}/sendMessage",
+        {"chat_id": chat_id, "text": message, "disable_web_page_preview": True},
+        {}
+    )
+    if not response.get("ok"):
+        raise RuntimeError("Telegram did not accept the message.")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--preview", action="store_true", help="Read Notion but do not send Telegram.")
+    args = parser.parse_args()
+
+    notion_token = os.getenv("NOTION_API_KEY", "").strip()
+    if not notion_token:
+        print("Missing NOTION_API_KEY repository secret.", file=sys.stderr)
+        return 2
+    try:
+        tasks = get_tasks(notion_token)
+        today = datetime.now(QATAR).date()
+        message = build_digest(tasks, today)
+        if args.preview:
+            print(f"Preview succeeded: {len(tasks)} active tasks read; no Telegram message sent.")
+        else:
+            telegram_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+            telegram_chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+            if not telegram_token or not telegram_chat_id:
+                print("Missing Telegram secret(s).", file=sys.stderr)
+                return 2
+            send_telegram(telegram_token, telegram_chat_id, message)
+            print(f"Telegram accepted Notion summary; {len(tasks)} active tasks reviewed.")
+        return 0
+    except RuntimeError as exc:
+        print(f"Briefing failed: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

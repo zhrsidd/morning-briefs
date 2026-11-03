@@ -1,0 +1,55 @@
+name: Telegram Morning Notion Brief
+
+on:
+  schedule:
+    # 09:30 Qatar time (UTC+3), after the separate ~08:00 ChatGPT Gmail check.
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+    inputs:
+      preview_only:
+        description: "Verify Notion access without sending a Telegram message"
+        required: true
+        type: boolean
+        default: true
+  push:
+    # Tests only; a code change must not send a private Telegram message.
+    paths:
+      - .github/workflows/telegram-morning-brief.yml
+      - scripts/telegram_morning_brief.py
+      - tests/test_telegram_morning_brief.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-morning-brief
+  cancel-in-progress: false
+
+jobs:
+  notion-to-telegram:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out files
+        uses: actions/checkout@v4
+
+      - name: Run offline regression tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
+      - name: Read Notion and optionally deliver private digest
+        if: github.event_name != 'push'
+        env:
+          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PREVIEW_ONLY: ${{ github.event.inputs.preview_only }}
+        run: |
+          if [ -z "$NOTION_API_KEY" ]; then
+            echo "::warning::NOTION_API_KEY is not configured in this repository; no briefing was sent."
+            exit 0
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$PREVIEW_ONLY" != "false" ]; then
+            python3 scripts/telegram_morning_brief.py --preview
+          else
+            python3 scripts/telegram_morning_brief.py
+          fi
