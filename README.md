@@ -29,15 +29,20 @@ The Notion target is [Master Tasks](https://app.notion.com/p/f39d6f67939b8346955
 3. Run it again with **preview_only unchecked** to send a real Telegram digest. Check the bot's private chat.
 4. Future scheduled runs send automatically if all three secrets are configured. To stop them, disable the workflow in GitHub Actions.
 
+## Form-time notices change monitoring
+
+The existing ChatGPT morning automation reads the starred [Year 12 Form Time Notices Google Doc](https://docs.google.com/document/d/1IuGUp2-TbJTTdEbpYAkMmhO1lg22ZkPoLPesb-nIkhE/edit), checks relevant new/edited and upcoming entries, and updates Notion with confirmed individual tasks. It also maintains `data/form_time_notices_state.json` in this private repo: a compact list of known notice-section signatures, the last checked date and up to five short notice changes plus four upcoming items. The full school document is **not** stored here. The Telegram script includes this section only when the state has been refreshed for the current Qatar date; otherwise it explicitly warns that the notice check is stale. Automatic GitHub scheduled jobs may start late, and the ChatGPT check may fail, so 07:00 delivery is a target rather than a guarantee.
+
 ## What the message includes
 
+- New or changed Year 12 form-time notices, plus upcoming school events (if that morning's check completed)
 - Overdue items and tasks due today
 - Scheduled tests/meetings and other obligations in the next 7 days
 - Dated items 8–14 days ahead
 - A few undated, high-priority items
 - A link to the full Notion Master Tasks database
 
-It excludes completed tasks and truncates long summaries to fit Telegram's message limits. It does **not** read Gmail directly, create duplicate tasks or transmit full task data to GitHub logs. Your separate ChatGPT morning automation remains responsible for reviewing Gmail and updating Notion.
+It excludes completed tasks and truncates long summaries to fit Telegram's message limits. It does **not** read Gmail directly, create duplicate tasks or transmit full task data to GitHub logs. Your separate ChatGPT morning automation remains responsible for reviewing Gmail, checking the starred notices document, updating Notion and refreshing the compact GitHub notices state. The GitHub script only reads that state.
 
 ## Security and limitations
 
