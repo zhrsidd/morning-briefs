@@ -70,6 +70,39 @@ class MorningBriefTests(unittest.TestCase):
         self.assertIn("Notion snapshot", msg)
         self.assertLess(len(msg), 4096)
 
+    def test_current_notice_update_is_included(self):
+        state = {
+            "brief_date": "2026-11-04",
+            "check_status": "checked",
+            "updates": ["New revision-session notice for Friday"],
+            "upcoming": ["School assembly on 11 November"],
+        }
+        msg = brief.build_digest([], self.today, state)
+        self.assertIn("New revision-session notice", msg)
+        self.assertIn("School assembly on 11 November", msg)
+        self.assertIn("form-time notices", msg)
+
+    def test_stale_notice_state_does_not_claim_no_updates(self):
+        state = {
+            "brief_date": "2026-11-03",
+            "check_status": "checked",
+            "updates": ["Outdated announcement"],
+            "upcoming": [],
+        }
+        msg = brief.build_digest([], self.today, state)
+        self.assertIn("has not been confirmed yet", msg)
+        self.assertNotIn("Outdated announcement", msg)
+
+    def test_current_empty_notice_check_is_clear(self):
+        state = {
+            "brief_date": "2026-11-04",
+            "check_status": "checked",
+            "updates": [],
+            "upcoming": [],
+        }
+        msg = brief.build_digest([], self.today, state)
+        self.assertIn("No new or changed notices identified", msg)
+
     def test_long_titles_are_bounded(self):
         msg = brief.build_digest(
             [task("Long task " * 200, self.today) for _ in range(90)],
