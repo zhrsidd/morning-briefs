@@ -1,4 +1,7 @@
-"""Offline regression checks for the Telegram morning summary."""
+"""Offline regression checks for the Telegram morning summary.
+
+Also triggers a read-only Notion integration preview when updated.
+"""
 import importlib.util
 from datetime import date
 from pathlib import Path
