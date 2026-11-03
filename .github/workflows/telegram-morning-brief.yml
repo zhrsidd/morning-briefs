@@ -2,8 +2,8 @@ name: Telegram Morning Notion Brief
 
 on:
   schedule:
-    # 09:30 Qatar time (UTC+3), after the separate ~08:00 ChatGPT Gmail check.
-    - cron: "30 6 * * *"
+    # 07:00 Qatar time (UTC+3), after the separate early morning ChatGPT Gmail/Drive/Notion check.
+    - cron: "0 4 * * *"
   workflow_dispatch:
     inputs:
       preview_only:
