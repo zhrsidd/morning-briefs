@@ -6,7 +6,7 @@ Private [GitHub Actions](https://github.com/zhrsidd/morning-briefs/actions) setu
 
 - **Telegram connection:** Verified using the [Telegram smoke test](https://github.com/zhrsidd/morning-briefs/actions/workflows/telegram-smoke-test.yml). The API accepted the message.
 - **Daily task briefing:** Workflow installed; requires the additional `NOTION_API_KEY` GitHub Actions secret to read Master Tasks. Until it exists, scheduled jobs **skip without sending**, rather than reporting success incorrectly.
-- **Delivery time:** ~09:30 Qatar (06:30 UTC) daily, subject to normal GitHub Actions scheduling delays. This follows the separate ChatGPT ~08:00 Gmail-to-Notion automation; the digest is a fresh **Notion snapshot**, not a direct copy of the ChatGPT text.
+- **Delivery time:** ~07:00 Qatar (04:00 UTC) daily, subject to normal GitHub Actions scheduling delays. This follows the separate ChatGPT early-morning Gmail/Drive-to-Notion automation; the digest is a fresh **Notion snapshot**, not a direct copy of the ChatGPT text.
 
 ## Required GitHub Actions secrets
 
