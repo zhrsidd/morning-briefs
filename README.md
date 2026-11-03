@@ -43,6 +43,6 @@ It excludes completed tasks and truncates long summaries to fit Telegram's messa
 
 - Keep this repository **private** and both tokens in encrypted GitHub Actions secrets.
 - Telegram messages travel through Telegram and GitHub Actions. Do not use this for sensitive personal records.
-- No messages are sent on code pushes; code-change runs execute offline tests only.
+- Code pushes run offline tests and, once the Notion secret is available, a read-only Notion preview; they never send Telegram messages.
 - If Notion is inaccessible or the Telegram API rejects delivery, the live job fails and the details are available in the Actions run. The sender does not falsely report success.
 - GitHub Actions scheduled jobs may start later than their nominal cron time.
