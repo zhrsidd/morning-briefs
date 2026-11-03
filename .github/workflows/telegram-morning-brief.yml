@@ -12,7 +12,7 @@ on:
         type: boolean
         default: true
   push:
-    # Tests only; a code change must not send a private Telegram message.
+    # Code changes run the unit tests and a safe Notion preview, never a Telegram send.
     paths:
       - .github/workflows/telegram-morning-brief.yml
       - scripts/telegram_morning_brief.py
@@ -37,7 +37,6 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
 
       - name: Read Notion and optionally deliver private digest
-        if: github.event_name != 'push'
         env:
           NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -48,7 +47,7 @@ jobs:
             echo "::warning::NOTION_API_KEY is not configured in this repository; no briefing was sent."
             exit 0
           fi
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$PREVIEW_ONLY" != "false" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ] || { [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$PREVIEW_ONLY" != "false" ]; }; then
             python3 scripts/telegram_morning_brief.py --preview
           else
             python3 scripts/telegram_morning_brief.py
