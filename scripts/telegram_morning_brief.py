@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import date, datetime, timedelta
+from pathlib import Path
 import html
 import json
 import os
@@ -136,10 +137,56 @@ def display_task(task: dict) -> str:
     return "• " + prefix + name + suffix
 
 
-def build_digest(tasks: list[dict], today: date) -> str:
+
+NOTICE_STATE_PATH = Path(__file__).resolve().parents[1] / "data" / "form_time_notices_state.json"
+NOTICE_SOURCE_URL = "https://docs.google.com/document/d/REDACTED_DOC_ID/edit"
+
+
+def load_notice_state() -> dict | None:
+    """Read the compact briefing handoff written by the morning ChatGPT task."""
+    try:
+        data = json.loads(NOTICE_STATE_PATH.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError, OSError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def format_notice_lines(state: dict, today: date) -> list[str]:
+    lines = ["", "📣 Year 12 form-time notices"]
+    if state.get("brief_date") != today.isoformat() or state.get("check_status") != "checked":
+        return lines + ["⚠️ Today's document review has not been confirmed yet.",
+                        NOTICE_SOURCE_URL]
+
+    updates = state.get("updates", [])
+    upcoming = state.get("upcoming", [])
+    if not isinstance(updates, list):
+        updates = []
+    if not isinstance(upcoming, list):
+        upcoming = []
+    if updates:
+        lines.append("New or updated:")
+        for item in updates[:5]:
+            if isinstance(item, str) and item.strip():
+                lines.append("• " + " ".join(item.split())[:200])
+    else:
+        lines.append("No new or changed notices identified.")
+
+    if upcoming:
+        lines.append("Coming up:")
+        for item in upcoming[:4]:
+            if isinstance(item, str) and item.strip():
+                lines.append("• " + " ".join(item.split())[:170])
+    lines.append("Full notices: " + NOTICE_SOURCE_URL)
+    return lines
+
+
+def build_digest(tasks: list[dict], today: date, notice_state: dict | None = None) -> str:
     buckets = group_tasks(tasks, today)
     lines = [f"📚 Morning briefing • {today.strftime('%a %d %b %Y')}",
              "Based on your current Notion Master Tasks."]
+    if notice_state is not None:
+        lines.extend(format_notice_lines(notice_state, today))
+
     sections = [
         ("🚨 Overdue", "overdue", 8),
         ("📍 Today", "today", 8),
@@ -188,7 +235,7 @@ def main() -> int:
     try:
         tasks = get_tasks(notion_token)
         today = datetime.now(QATAR).date()
-        message = build_digest(tasks, today)
+        message = build_digest(tasks, today, load_notice_state())
         if args.preview:
             print(f"Preview succeeded: {len(tasks)} active tasks read; no Telegram message sent.")
         else:
