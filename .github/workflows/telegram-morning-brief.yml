@@ -42,6 +42,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PREVIEW_ONLY: ${{ github.event.inputs.preview_only }}
+          TELEGRAM_DONE_BUTTONS_ENABLED: ${{ vars.TELEGRAM_DONE_BUTTONS_ENABLED }}
         run: |
           if [ -z "$NOTION_API_KEY" ]; then
             echo "::warning::NOTION_API_KEY is not configured in this repository; no briefing was sent."
