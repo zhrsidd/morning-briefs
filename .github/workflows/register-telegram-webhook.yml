@@ -1,0 +1,42 @@
+name: Register Telegram Done Webhook
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Register private Telegram callback endpoint
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          WEBHOOK_URL: ${{ vars.TELEGRAM_WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          token = os.environ.get("BOT_TOKEN", "")
+          url = os.environ.get("WEBHOOK_URL", "")
+          secret = os.environ.get("WEBHOOK_SECRET", "")
+          if not token or not secret or not url.startswith("https://"):
+              sys.exit("Missing bot token, webhook secret, or HTTPS TELEGRAM_WEBHOOK_URL variable.")
+          payload = json.dumps({
+              "url": url, "secret_token": secret,
+              "allowed_updates": ["callback_query"],
+              "drop_pending_updates": False,
+          }).encode()
+          req = urllib.request.Request(
+              "https://api.telegram.org/bot" + token + "/setWebhook",
+              data=payload, headers={"Content-Type": "application/json"}, method="POST")
+          try:
+              with urllib.request.urlopen(req, timeout=20) as response:
+                  result = json.load(response)
+          except (urllib.error.HTTPError, urllib.error.URLError):
+              sys.exit("Telegram webhook registration failed; verify bot credentials and endpoint.")
+          if not result.get("ok"):
+              sys.exit("Telegram declined the webhook registration.")
+          print("Telegram webhook registered for callback queries only.")
+          PY
