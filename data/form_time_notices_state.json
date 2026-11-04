@@ -1,72 +1,83 @@
 {
   "source_url": "https://docs.google.com/document/d/1IuGUp2-TbJTTdEbpYAkMmhO1lg22ZkPoLPesb-nIkhE/edit",
   "source_title": "Year 12 Form Time Notices  ",
-  "last_checked_qatar": "2026-11-03",
+  "last_checked_qatar": "2026-11-04",
   "last_doc_modified": "2026-11-03T07:45:21.793Z",
   "known_notices": [
     {
       "date": "30.8.26",
       "staff": "Mr North",
       "topic": "Milestones",
-      "signature": "3d64b55d"
+      "signature": "3aa8712f"
     },
     {
       "date": "3.9.26",
       "staff": "Dr Mosher",
       "topic": "Pos Ed",
-      "signature": "cd333ba5"
+      "signature": "f2ba22b7"
     },
     {
       "date": "21.10.26",
       "staff": "Mrs Meikle",
       "topic": "Wellbeing survey",
-      "signature": "88c9d033"
+      "signature": "a54acf49"
     },
     {
       "date": "21.10.26",
       "staff": "Mrs Meikle",
       "topic": "Sustainability",
-      "signature": "7583cb2d"
+      "signature": "ad851123"
     },
     {
       "date": "22.10.26",
       "staff": "Mr North",
       "topic": "Yr 11 mentoring",
-      "signature": "995985f1"
+      "signature": "62439a5f"
     },
     {
       "date": "01.11.26",
       "staff": "Mrs Meikle",
       "topic": "Yr 12 BMI Screening",
-      "signature": "c234cd2e"
+      "signature": "258f4f3c"
     },
     {
       "date": "01.11.26",
       "staff": "Ms Mcintosh",
       "topic": "Message",
-      "signature": "79854e4a"
+      "signature": "17db4aa4"
     },
     {
       "date": "01.11.26",
       "staff": "Mrs North",
       "topic": "First Chapter Thursday",
-      "signature": "f8840cf5"
+      "signature": "6f0a9a4f"
     },
     {
       "date": "3.11.26",
       "staff": "DCMUN Executive Team",
       "topic": "DCMUN Preparation for Delegates",
-      "signature": "b8324f02"
+      "signature": "b82e5504"
     },
     {
       "date": "3.11.26",
       "staff": "Mr Fish",
       "topic": "Remembrance assembly",
-      "signature": "51cdd814"
+      "signature": "965abe9e"
     }
   ],
-  "brief_date": "2026-11-03",
-  "check_status": "baseline",
-  "updates": [],
-  "upcoming": []
+  "brief_date": "2026-11-04",
+  "check_status": "checked",
+  "updates": [
+    "Updated form notice: Milestones (30.8.26)",
+    "Updated form notice: Pos Ed (3.9.26)",
+    "Updated form notice: Wellbeing survey (21.10.26)",
+    "Updated form notice: Sustainability (21.10.26)",
+    "Updated form notice: Yr 11 mentoring (22.10.26)"
+  ],
+  "upcoming": [
+    "5 Nov 09:25 — First Chapter Thursday reading, library (optional)",
+    "8 Nov 16:00 — Humanities/Social Sciences alumni Zoom panel (optional)",
+    "11 Nov 07:25–07:50 — Remembrance assembly, auditorium (required)",
+    "7 Dec — Year 12 grade report (information)"
+  ]
 }
