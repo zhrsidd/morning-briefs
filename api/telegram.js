@@ -69,9 +69,13 @@ export default async function handler(req, res) {
     const rows = oldRows.map(row => row.map(button => button.callback_data === data ?
       { text: "✅ Completed", callback_data: "x:" + id } : button));
     if (query.message?.message_id && rows.length) {
-      await telegram("editMessageReplyMarkup", {
-        chat_id: chat.id, message_id: query.message.message_id, reply_markup: { inline_keyboard: rows }
-      });
+      try {
+        await telegram("editMessageReplyMarkup", {
+          chat_id: chat.id, message_id: query.message.message_id, reply_markup: { inline_keyboard: rows }
+        });
+      } catch (error) {
+        console.error("Task completed but Telegram button could not be refreshed:", error.message);
+      }
     }
     await telegram("answerCallbackQuery", { callback_query_id: query.id,
       text: already ? "Already completed in Notion." : "Marked Done in Notion: " + pageTitle(page).slice(0, 100) });
