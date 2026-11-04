@@ -77,7 +77,7 @@ def extract_task(page: dict) -> dict | None:
         when, kind = scheduled, "scheduled"
     else:
         when, kind = None, ""
-    return {"title": title, "date": when, "kind": kind, "priority": priority}
+    return {"id": page.get("id", ""), "title": title, "date": when, "kind": kind, "priority": priority}
 
 
 def get_tasks(notion_token: str) -> list[dict]:
@@ -213,10 +213,28 @@ def build_digest(tasks: list[dict], today: date, notice_state: dict | None = Non
     return message if len(message) <= 3900 else message[:3820].rstrip() + "\n…See Notion for the complete list."
 
 
-def send_telegram(token: str, chat_id: str, message: str) -> None:
+def completion_buttons(tasks: list[dict], today: date) -> list[list[dict]]:
+    """Compact per-task Done buttons; Telegram callback data remains under 64 bytes."""
+    buckets = group_tasks(tasks, today)
+    selected = []
+    for key in ("today", "overdue", "week", "undated_high"):
+        for task in buckets[key]:
+            if len(selected) >= 8:
+                break
+            task_id = task.get("id", "")
+            if not task_id or len(task_id) > 36:
+                continue
+            selected.append([{
+                "text": "✅ Done: " + " ".join(task["title"].split())[:42],
+                "callback_data": "d:" + task_id,
+            }])
+    return selected
+
+
+def send_telegram(token: str, chat_id: str, message: str, buttons: list[list[dict]] | None = None) -> None:
     response = post_json(
         f"https://api.telegram.org/bot{token}/sendMessage",
-        {"chat_id": chat_id, "text": message, "disable_web_page_preview": True},
+        {"chat_id": chat_id, "text": message, "disable_web_page_preview": True, **({"reply_markup": {"inline_keyboard": buttons}} if buttons else {})},
         {}
     )
     if not response.get("ok"):
@@ -244,7 +262,7 @@ def main() -> int:
             if not telegram_token or not telegram_chat_id:
                 print("Missing Telegram secret(s).", file=sys.stderr)
                 return 2
-            send_telegram(telegram_token, telegram_chat_id, message)
+            send_telegram(telegram_token, telegram_chat_id, message, completion_buttons(tasks, today) if os.getenv("TELEGRAM_DONE_BUTTONS_ENABLED") == "true" else None)
             print(f"Telegram accepted Notion summary; {len(tasks)} active tasks reviewed.")
         return 0
     except RuntimeError as exc:
