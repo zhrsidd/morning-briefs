@@ -103,6 +103,17 @@ class MorningBriefTests(unittest.TestCase):
         msg = brief.build_digest([], self.today, state)
         self.assertIn("No new or changed notices identified", msg)
 
+    def test_done_buttons_use_exact_notion_ids(self):
+        item = task("Maths Triangle", self.today, "High")
+        item["id"] = "40ed6f67-939b-8139-aa5a-ca3dcc043403"
+        buttons = brief.completion_buttons([item], self.today)
+        self.assertEqual(len(buttons), 1)
+        self.assertEqual(buttons[0][0]["callback_data"], "d:" + item["id"])
+        self.assertIn("Maths Triangle", buttons[0][0]["text"])
+
+    def test_done_buttons_skip_tasks_without_ids(self):
+        self.assertEqual(brief.completion_buttons([task("No ID", self.today)], self.today), [])
+
     def test_long_titles_are_bounded(self):
         msg = brief.build_digest(
             [task("Long task " * 200, self.today) for _ in range(90)],
