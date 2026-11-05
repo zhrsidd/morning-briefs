@@ -65,13 +65,8 @@
       "signature": "51cdd814"
     }
   ],
-  "brief_date": "2026-11-04",
-  "check_status": "checked",
+  "brief_date": "2026-11-05",
+  "check_status": "error",
   "updates": [],
-  "upcoming": [
-    "5 Nov 09:25 — First Chapter Thursday reading, library (optional)",
-    "8 Nov 16:00 — Humanities/Social Sciences alumni Zoom panel (optional)",
-    "11 Nov 07:25–07:50 — Remembrance assembly, auditorium (required)",
-    "7 Dec — Year 12 grade report (information)"
-  ]
+  "upcoming": []
 }
