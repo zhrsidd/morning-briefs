@@ -1,0 +1,49 @@
+name: Diagnose Telegram Webhook
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Telegram webhook delivery and endpoint
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          EXPECTED_URL: ${{ vars.TELEGRAM_WEBHOOK_URL }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error, urllib.parse
+          token = os.environ.get("BOT_TOKEN", "")
+          expected = os.environ.get("EXPECTED_URL", "")
+          if not token:
+              raise SystemExit("Missing TELEGRAM_BOT_TOKEN GitHub secret")
+          if not expected.startswith("https://"):
+              raise SystemExit("Missing HTTPS TELEGRAM_WEBHOOK_URL GitHub variable")
+          req = urllib.request.Request("https://api.telegram.org/bot" + token + "/getWebhookInfo")
+          with urllib.request.urlopen(req, timeout=20) as response:
+              info = json.load(response).get("result", {})
+          actual = info.get("url", "")
+          print("Webhook URL matches GitHub variable:", actual == expected)
+          print("Configured webhook host:", urllib.parse.urlsplit(actual).hostname or "(none)")
+          print("Pending Telegram updates:", info.get("pending_update_count", 0))
+          print("Last delivery error date:", info.get("last_error_date", "(none)"))
+          print("Last delivery error message:", info.get("last_error_message", "(none)"))
+          print("Allowed update types:", info.get("allowed_updates", []))
+          print("Last synchronization error:", info.get("last_synchronization_error_date", "(none)"))
+          # Safe GET probe: handler should respond 405 (method not allowed) when reachable.
+          request = urllib.request.Request(expected, method="GET")
+          try:
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  status = response.status
+          except urllib.error.HTTPError as exc:
+              status = exc.code
+          except urllib.error.URLError as exc:
+              status = "connection error: " + type(exc.reason).__name__
+          print("Webhook endpoint GET HTTP status:", status)
+          if status != 405:
+              print("WARNING: Expected 405 from the webhook handler. A 401/403, 404, or redirect indicates a deployment or access issue.")
+          PY
