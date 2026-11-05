@@ -2,6 +2,9 @@ name: Diagnose Telegram Webhook
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/diagnose-telegram-webhook.yml
 
 permissions:
   contents: read
@@ -13,6 +16,7 @@ jobs:
       - name: Check Telegram webhook delivery and endpoint
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
           EXPECTED_URL: ${{ vars.TELEGRAM_WEBHOOK_URL }}
         run: |
           python3 - <<'PY'
@@ -47,3 +51,26 @@ jobs:
           if status != 405:
               print("WARNING: Expected 405 from the webhook handler. A 401/403, 404, or redirect indicates a deployment or access issue.")
           PY
+
+          secret = os.environ.get("WEBHOOK_SECRET", "")
+          if not secret:
+              raise SystemExit("Missing TELEGRAM_WEBHOOK_SECRET")
+          def probe(value):
+              headers = {"Content-Type": "application/json"}
+              if value is not None:
+                  headers["X-Telegram-Bot-Api-Secret-Token"] = value
+              req = urllib.request.Request(expected, data=b"{}", headers=headers, method="POST")
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      return response.status
+              except urllib.error.HTTPError as exc:
+                  return exc.code
+              except (urllib.error.URLError, ValueError):
+                  return 0
+          rejected = probe(None)
+          authenticated = probe(secret)
+          print("Unauthenticated POST HTTP status:", rejected)
+          print("Authenticated empty-update POST HTTP status:", authenticated)
+          print("GitHub webhook secret has surrounding whitespace:", secret != secret.strip())
+          if actual != expected or status != 405 or rejected != 403 or authenticated != 200:
+              raise SystemExit("Webhook verification failed; inspect handler configuration and authentication.")
