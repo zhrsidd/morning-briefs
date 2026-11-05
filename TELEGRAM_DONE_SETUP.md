@@ -45,3 +45,11 @@ Run **Telegram Morning Notion Brief** with `preview_only=false` to send a new me
 - The webhook changes both `Status` to `Done` and `Completed` to `true`.
 - Buttons turn into `Completed` when the Notion update succeeds. A failed update leaves the original button available for retry.
 - Do not publish the bot token, Notion token, webhook secret, or full API responses.
+
+## Diagnose delivery failures
+
+Run **Diagnose Telegram Webhook** after deploying or changing configuration. It checks GET (405), unauthenticated POST (403), and an authenticated empty update (200), which never changes tasks. Any failed check fails the job. Telegram's last-error field can retain a historical error after a repair; use the current POST probe and pending-update count to assess current health.
+
+If authenticated POST returns 403, make `TELEGRAM_WEBHOOK_SECRET` identical in GitHub Actions and Vercel Production, redeploy, and rerun **Register Telegram Done Webhook**. Do not disable authentication or rotate the bot token to resolve a webhook-secret mismatch. An authenticated 503 indicates missing backend configuration.
+
+The handler temporarily accepts the existing Vercel spelling `NOITON_API_KEY` if `NOTION_API_KEY` is absent, preserving that sensitive value until the configuration is corrected. The correctly spelled key takes priority.
