@@ -50,7 +50,6 @@ jobs:
           print("Webhook endpoint GET HTTP status:", status)
           if status != 405:
               print("WARNING: Expected 405 from the webhook handler. A 401/403, 404, or redirect indicates a deployment or access issue.")
-          PY
 
           secret = os.environ.get("WEBHOOK_SECRET", "")
           if not secret:
@@ -74,3 +73,5 @@ jobs:
           print("GitHub webhook secret has surrounding whitespace:", secret != secret.strip())
           if actual != expected or status != 405 or rejected != 403 or authenticated != 200:
               raise SystemExit("Webhook verification failed; inspect handler configuration and authentication.")
+
+          PY
