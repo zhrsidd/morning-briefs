@@ -4,6 +4,12 @@ const NOTION_SOURCE_ID = "00000000-aaaa-bbbb-cccc-000000000000";
 const NOTION_VERSION = "2025-09-03";
 const PAGE_ID_RE = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
 
+function credential(name) {
+  // Preserve the existing sensitive Vercel value, whose key cannot be renamed.
+  const value = process.env[name] || (name === "NOTION_API_KEY" ? process.env.NOITON_API_KEY : "");
+  return (value || "").trim();
+}
+
 async function apiJson(url, options) {
   const response = await fetch(url, { ...options, signal: AbortSignal.timeout(8000) });
   const body = await response.json().catch(() => ({}));
@@ -11,14 +17,14 @@ async function apiJson(url, options) {
   return body;
 }
 async function telegram(method, payload) {
-  return apiJson("https://api.telegram.org/bot" + process.env.TELEGRAM_BOT_TOKEN + "/" + method, {
+  return apiJson("https://api.telegram.org/bot" + credential("TELEGRAM_BOT_TOKEN") + "/" + method, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
   });
 }
 async function notion(method, path, payload) {
   return apiJson("https://api.notion.com/v1/" + path, {
     method,
-    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + process.env.NOTION_API_KEY,
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + credential("NOTION_API_KEY"),
       "Notion-Version": NOTION_VERSION },
     ...(payload ? { body: JSON.stringify(payload) } : {})
   });
@@ -32,17 +38,20 @@ function pageTitle(page) {
 }
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
-  const expected = process.env.TELEGRAM_WEBHOOK_SECRET;
-  if (!expected || req.headers["x-telegram-bot-api-secret-token"] !== expected) return res.status(403).end();
-  if (!process.env.NOTION_API_KEY || !process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_CHAT_ID) {
+  const expected = credential("TELEGRAM_WEBHOOK_SECRET");
+  if (!expected || req.headers["x-telegram-bot-api-secret-token"] !== expected) {
+    console.warn("Telegram webhook authentication rejected", { configured: Boolean(expected), configurationWhitespace: process.env.TELEGRAM_WEBHOOK_SECRET !== expected });
+    return res.status(403).end();
+  }
+  if (!credential("NOTION_API_KEY") || !credential("TELEGRAM_BOT_TOKEN") || !credential("TELEGRAM_CHAT_ID")) {
     return res.status(503).end();
   }
   const query = req.body?.callback_query;
   if (!query) return res.status(200).json({ ok: true });
   const chat = query.message?.chat;
   const isAuthorized = chat?.type === "private" &&
-    String(chat.id) === String(process.env.TELEGRAM_CHAT_ID) &&
-    String(query.from?.id) === String(process.env.TELEGRAM_CHAT_ID);
+    String(chat.id) === credential("TELEGRAM_CHAT_ID") &&
+    String(query.from?.id) === credential("TELEGRAM_CHAT_ID");
   if (!isAuthorized) return res.status(200).json({ ok: true });
   const data = String(query.data || "");
   if (data.startsWith("x:")) {
@@ -87,3 +96,4 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   }
 }
+
