@@ -1,72 +1,60 @@
 {
   "source_url": "https://docs.google.com/document/d/1IuGUp2-TbJTTdEbpYAkMmhO1lg22ZkPoLPesb-nIkhE/edit",
   "source_title": "Year 12 Form Time Notices  ",
-  "last_checked_qatar": "2026-11-04",
-  "last_doc_modified": "2026-11-03T07:45:21.793Z",
+  "last_checked_qatar": "2026-11-11",
+  "last_doc_modified": "2026-11-10T06:56:11.678Z",
   "known_notices": [
     {
       "date": "30.8.26",
       "staff": "Mr North",
       "topic": "Milestones",
-      "signature": "3d64b55d"
+      "signature": "1291580a"
     },
     {
       "date": "3.9.26",
       "staff": "Dr Mosher",
       "topic": "Pos Ed",
-      "signature": "cd333ba5"
-    },
-    {
-      "date": "21.10.26",
-      "staff": "Mrs Meikle",
-      "topic": "Wellbeing survey",
-      "signature": "88c9d033"
-    },
-    {
-      "date": "21.10.26",
-      "staff": "Mrs Meikle",
-      "topic": "Sustainability",
-      "signature": "7583cb2d"
+      "signature": "156a66fc"
     },
     {
       "date": "22.10.26",
       "staff": "Mr North",
       "topic": "Yr 11 mentoring",
-      "signature": "995985f1"
+      "signature": "62439a5f"
     },
     {
       "date": "01.11.26",
-      "staff": "Mrs Meikle",
-      "topic": "Yr 12 BMI Screening",
-      "signature": "c234cd2e"
-    },
-    {
-      "date": "01.11.26",
-      "staff": "Ms Mcintosh",
-      "topic": "Message",
-      "signature": "79854e4a"
-    },
-    {
-      "date": "01.11.26",
-      "staff": "Mrs North",
-      "topic": "First Chapter Thursday",
-      "signature": "f8840cf5"
+      "staff": "Mrs Jackson",
+      "topic": "Spirit Week",
+      "signature": "f5be0d13"
     },
     {
       "date": "3.11.26",
       "staff": "DCMUN Executive Team",
       "topic": "DCMUN Preparation for Delegates",
-      "signature": "b8324f02"
+      "signature": "cd93b042"
     },
     {
       "date": "3.11.26",
       "staff": "Mr Fish",
       "topic": "Remembrance assembly",
-      "signature": "51cdd814"
+      "signature": "279fa3b4"
+    },
+    {
+      "date": "10.11.26",
+      "staff": "Mr Birch",
+      "topic": "Wet break",
+      "signature": "51faaf40"
     }
   ],
-  "brief_date": "2026-11-05",
-  "check_status": "error",
-  "updates": [],
-  "upcoming": []
+  "brief_date": "2026-11-11",
+  "check_status": "checked",
+  "updates": [
+    "10 Nov: Wet-break rules clarified: sixth formers return to form rooms; common room and prayer rooms close during wet breaks.",
+    "Spirit Week: QAR 30 payment to tutors required before 19 Nov (participation not confirmed)."
+  ],
+  "upcoming": [
+    "19 Nov 2026: Spirit Week QAR 30 payment deadline (required if participating).",
+    "7 Dec 2026: Year 12 grade reports issued (informational; no student action)."
+  ]
 }
