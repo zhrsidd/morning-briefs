@@ -6,7 +6,7 @@ Private [GitHub Actions](https://github.com/zhrsidd/morning-briefs/actions) setu
 
 - **Telegram connection:** Verified using the [Telegram smoke test](https://github.com/zhrsidd/morning-briefs/actions/workflows/telegram-smoke-test.yml). The API accepted the message.
 - **Daily task briefing:** Workflow installed; requires the additional `NOTION_API_KEY` GitHub Actions secret to read Master Tasks. Until it exists, scheduled jobs **skip without sending**, rather than reporting success incorrectly.
-- **Delivery time:** ~07:00 Qatar (04:00 UTC) daily, subject to normal GitHub Actions scheduling delays. This follows the separate ChatGPT early-morning Gmail/Drive-to-Notion automation; the digest is a fresh **Notion snapshot**, not a direct copy of the ChatGPT text.
+- **Delivery time:** ~06:00 Qatar (03:00 UTC) daily, subject to normal GitHub Actions scheduling delays. This follows the separate ChatGPT early-morning Gmail/Drive-to-Notion automation; the digest is a fresh **Notion snapshot**, not a direct copy of the ChatGPT text.
 
 ## Required GitHub Actions secrets
 
@@ -31,7 +31,7 @@ The Notion target is [Master Tasks](https://app.notion.com/p/f39d6f67939b8346955
 
 ## Form-time notices change monitoring
 
-The existing ChatGPT morning automation reads the starred [Year 12 Form Time Notices Google Doc](https://docs.google.com/document/d/1IuGUp2-TbJTTdEbpYAkMmhO1lg22ZkPoLPesb-nIkhE/edit), checks relevant new/edited and upcoming entries, and updates Notion with confirmed individual tasks. It also maintains `data/form_time_notices_state.json` in this private repo: a compact list of known notice-section signatures, the last checked date and up to five short notice changes plus four upcoming items. The full school document is **not** stored here. The Telegram script includes this section only when the state has been refreshed for the current Qatar date; otherwise it explicitly warns that the notice check is stale. Automatic GitHub scheduled jobs may start late, and the ChatGPT check may fail, so 07:00 delivery is a target rather than a guarantee.
+The daily ChatGPT morning automation (scheduled for 05:00 Qatar) reads the starred [Year 12 Form Time Notices Google Doc](https://docs.google.com/document/d/1IuGUp2-TbJTTdEbpYAkMmhO1lg22ZkPoLPesb-nIkhE/edit), checks relevant new/edited and upcoming entries, and updates Notion with confirmed individual tasks. It also maintains `data/form_time_notices_state.json` in this private repo: a compact list of known notice-section signatures, the last checked date and up to five short notice changes plus four upcoming items. The full school document is **not** stored here. The Telegram script trusts `last_checked_qatar` as the Qatar-local check date (with `brief_date` as a legacy fallback). It shows a fresh notice section only after a successful same-day check; stale, failed, missing, and invalid handoffs have distinct warnings. The 05:00 Qatar source check runs before the 06:00 Qatar Telegram briefing. GitHub scheduled jobs can start late; on a failed or missing source check, the Telegram message reports that condition instead of claiming there were no changes.
 
 ## What the message includes
 
@@ -42,7 +42,7 @@ The existing ChatGPT morning automation reads the starred [Year 12 Form Time Not
 - A few undated, high-priority items
 - A link to the full Notion Master Tasks database
 
-It excludes completed tasks and truncates long summaries to fit Telegram's message limits. It does **not** read Gmail directly, create duplicate tasks or transmit full task data to GitHub logs. Your separate ChatGPT morning automation remains responsible for reviewing Gmail, checking the starred notices document, updating Notion and refreshing the compact GitHub notices state. The GitHub script only reads that state.
+It excludes completed tasks and truncates long summaries to fit Telegram's message limits. It does **not** read Gmail directly, create duplicate tasks or transmit full task data to GitHub logs. The ChatGPT morning automation reviews Gmail, checks the starred notices document, updates Notion, and refreshes the compact GitHub notices state. It must complete the source check before the 06:00 Qatar Telegram delivery. The GitHub script only reads that state.
 
 ## Security and limitations
 
