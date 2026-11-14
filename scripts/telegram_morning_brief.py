@@ -151,10 +151,29 @@ def load_notice_state() -> dict | None:
     return data if isinstance(data, dict) else None
 
 
-def format_notice_lines(state: dict, today: date) -> list[str]:
+def format_notice_lines(state: dict | None, today: date) -> list[str]:
     lines = ["", "📣 Year 12 form-time notices"]
-    if state.get("brief_date") != today.isoformat() or state.get("check_status") != "checked":
-        return lines + ["⚠️ Today's document review has not been confirmed yet.",
+    if not isinstance(state, dict):
+        return lines + ["⚠️ Form Time Notices unavailable: the handoff file is missing or invalid.",
+                        NOTICE_SOURCE_URL]
+
+    # last_checked_qatar is the producer's explicit Qatar-local check date.
+    # brief_date remains supported for older handoffs.
+    checked_raw = state.get("last_checked_qatar") or state.get("brief_date")
+    try:
+        checked_on = date.fromisoformat(checked_raw) if isinstance(checked_raw, str) else None
+    except ValueError:
+        checked_on = None
+
+    if state.get("check_status") != "checked":
+        last_good = f" Last successful review: {checked_on.strftime('%d %b %Y')}." if checked_on else ""
+        return lines + ["⚠️ Form Time Notices check failed or was incomplete; new changes may be missing." + last_good,
+                        NOTICE_SOURCE_URL]
+    if checked_on is None or checked_on > today:
+        return lines + ["⚠️ Form Time Notices unavailable: the check date is missing or invalid.",
+                        NOTICE_SOURCE_URL]
+    if checked_on < today:
+        return lines + [f"⚠️ Form Time Notices check is stale (last checked {checked_on.strftime('%d %b %Y')}); new changes may be missing.",
                         NOTICE_SOURCE_URL]
 
     updates = state.get("updates", [])
@@ -184,8 +203,7 @@ def build_digest(tasks: list[dict], today: date, notice_state: dict | None = Non
     buckets = group_tasks(tasks, today)
     lines = [f"📚 Morning briefing • {today.strftime('%a %d %b %Y')}",
              "Based on your current Notion Master Tasks."]
-    if notice_state is not None:
-        lines.extend(format_notice_lines(notice_state, today))
+    lines.extend(format_notice_lines(notice_state, today))
 
     sections = [
         ("🚨 Overdue", "overdue", 8),
