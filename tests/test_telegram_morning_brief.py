@@ -90,12 +90,51 @@ class MorningBriefTests(unittest.TestCase):
             "upcoming": [],
         }
         msg = brief.build_digest([], self.today, state)
-        self.assertIn("has not been confirmed yet", msg)
+        self.assertIn("check is stale", msg)
         self.assertNotIn("Outdated announcement", msg)
 
     def test_current_empty_notice_check_is_clear(self):
         state = {
             "brief_date": "2026-11-04",
+            "check_status": "checked",
+            "updates": [],
+            "upcoming": [],
+        }
+        msg = brief.build_digest([], self.today, state)
+        self.assertIn("No new or changed notices identified", msg)
+
+    def test_missing_notice_state_is_reported_as_unavailable(self):
+        msg = brief.build_digest([], self.today, None)
+        self.assertIn("Form Time Notices unavailable", msg)
+        self.assertIn("missing or invalid", msg)
+
+    def test_failed_notice_check_is_distinct_from_staleness(self):
+        state = {
+            "last_checked_qatar": "2026-11-04",
+            "check_status": "error",
+            "updates": [],
+            "upcoming": [],
+        }
+        msg = brief.build_digest([], self.today, state)
+        self.assertIn("check failed or was incomplete", msg)
+        self.assertIn("Last successful review: 04 Nov 2026", msg)
+        self.assertNotIn("check is stale", msg)
+
+    def test_qatar_check_date_is_canonical_when_brief_date_is_old(self):
+        state = {
+            "last_checked_qatar": "2026-11-04",
+            "brief_date": "2026-11-03",
+            "check_status": "checked",
+            "updates": ["Fresh update"],
+            "upcoming": [],
+        }
+        msg = brief.build_digest([], self.today, state)
+        self.assertIn("Fresh update", msg)
+        self.assertNotIn("check is stale", msg)
+
+    def test_checked_notice_state_with_no_updates_reports_no_change(self):
+        state = {
+            "last_checked_qatar": "2026-11-04",
             "check_status": "checked",
             "updates": [],
             "upcoming": [],
