@@ -51,6 +51,10 @@ jobs:
           TELEGRAM_DONE_BUTTONS_ENABLED: ${{ vars.TELEGRAM_DONE_BUTTONS_ENABLED }}
         run: |
           if [ -z "$NOTION_API_KEY" ]; then
+            if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+              echo "::notice::NOTION_API_KEY is not configured; regression tests completed, integration preview skipped, and no briefing was sent."
+              exit 0
+            fi
             echo "::error::NOTION_API_KEY is not configured in this repository; no briefing was sent."
             exit 1
           fi
