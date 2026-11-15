@@ -2,8 +2,8 @@ name: Telegram Morning Notion Brief
 
 on:
   schedule:
-    # 06:00 Qatar time (UTC+3), after the separate 05:00 Qatar notices refresh.
-    - cron: "0 3 * * *"
+    # 06:07 Qatar time (UTC+3), after the 05:00 notices refresh; avoid GitHub top-of-hour congestion.
+    - cron: "7 3 * * *"
   workflow_dispatch:
     inputs:
       preview_only:
