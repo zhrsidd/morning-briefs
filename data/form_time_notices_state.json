@@ -1,8 +1,8 @@
 {
   "source_url": "https://docs.google.com/document/d/1IuGUp2-TbJTTdEbpYAkMmhO1lg22ZkPoLPesb-nIkhE/edit",
   "source_title": "Year 12 Form Time Notices  ",
-  "last_checked_qatar": "2026-11-22",
-  "last_doc_modified": "2026-11-17T12:32:43.703Z",
+  "last_checked_qatar": "2026-11-23",
+  "last_doc_modified": "2026-11-22T11:07:38.158Z",
   "known_notices": [
     {
       "date": "30.8.26",
@@ -63,14 +63,22 @@
       "staff": "Mrs North",
       "topic": "Reading",
       "signature": "d6ce0d1f"
+    },
+    {
+      "date": "22.11.26",
+      "staff": "Topic: Taha’s Goal",
+      "topic": "Taha’s Goal",
+      "signature": "b31e1875"
     }
   ],
-  "brief_date": "2026-11-22",
+  "brief_date": "2026-11-23",
   "check_status": "checked",
-  "updates": [],
+  "updates": [
+    "22 Nov: Taha's U17 World Cup goal recognised in form-time notices (school news; no action)."
+  ],
   "upcoming": [
-    "7 Dec 2026: Year 12 grade reports issued (information only).",
-    "5–23 Jan 2027: Year 12 modular exams (school-wide period; individual papers unconfirmed).",
-    "Year 12 Student Council: Week A Sundays, first break, S4-G17 (optional/participation dependent)."
+    "7 Dec 2026: Year 12 grade reports (information only).",
+    "Year 12 Student Council: Week A Sundays, first break, S4-G17 (optional).",
+    "5–23 Jan 2027: modular examination period (individual papers unconfirmed)."
   ]
 }
