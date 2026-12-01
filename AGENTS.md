@@ -1,9 +1,9 @@
 # Agent guide
 
-Personal Telegram morning-briefing assistant. **Active system: `worker/` (Cloudflare Worker + D1).** Legacy v1 (`api/`, `scripts/`, `tests/`, `data/`, other workflows) is retained only for rollback until retired per MIGRATION.md — don't extend it.
+Personal Telegram morning-briefing assistant. **Active system: `worker/` (Cloudflare Worker + D1).** Legacy v1 (Python, Vercel function, Actions delivery, committed notices JSON) has been removed; it lives only in git history at `b9d3f5d`. Don't resurrect it, and never commit private school data.
 
 ## Commands (run from `worker/`)
-`npm ci` · `npm run check` (= typecheck + lint + test + `wrangler deploy --dry-run`) · `npx vitest run test/<file>.test.ts`. Legacy tests: from repo root `npm test` and `python3 -m unittest discover -s tests`.
+`npm ci` · `npm run check` (= typecheck + lint + test + `wrangler deploy --dry-run`) · `npx vitest run test/<file>.test.ts`.
 
 ## Layout
 `src/index.ts` routes · `orchestrator.ts` tick/stages/leases · `stages.ts` collect/analyse/sync · `deliver.ts` exactly-once delivery · `brief.ts` pure renderer · `commands.ts` + `nl.ts` bot · `notion.ts` `sources/*` `ingest.ts` integrations · `ai.ts` `obligations.ts` AI+validation · `time.ts` Qatar dates · `migrations/` D1 schema · `test/` (real SQLite via `fakeD1.ts`, injected `fetch`; unmatched fetch fails the test).

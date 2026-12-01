@@ -7,7 +7,7 @@
  * Setup: script.google.com → new project → paste this file → Project Settings → Script properties:
  *   WORKER_URL      https://morning-brief.<subdomain>.workers.dev
  *   INGEST_SECRET   the same value as the Worker secret INGEST_SECRET
- *   NOTICES_DOC_ID  1IuGUp2-TbJTTdEbpYAkMmhO1lg22ZkPoLPesb-nIkhE
+ *   NOTICES_DOC_ID  <the id from the notices document URL>
  * Then add a time-driven trigger for pushAll() between 05:00 and 05:30 Asia/Qatar (set the project time zone).
  *
  * Scopes requested: calendar.readonly, documents.readonly, gmail.readonly, script.external_request.

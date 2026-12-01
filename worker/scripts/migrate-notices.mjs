@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Convert the v1 handoff (data/form_time_notices_state.json) into SQL that seeds the D1 `notices` table.
+// Convert the v1 handoff (from git history, commit b9d3f5d) into SQL that seeds the D1 `notices` table.
 //
-//   node scripts/migrate-notices.mjs ../data/form_time_notices_state.json > /tmp/seed-notices.local.sql
+//   git show b9d3f5d:data/form_time_notices_state.json > /tmp/notices-v1.json
+//   node scripts/migrate-notices.mjs /tmp/notices-v1.json > /tmp/seed-notices.local.sql
 //   npx wrangler d1 execute morning-brief --remote --file /tmp/seed-notices.local.sql
 //
 // Seeded rows carry a `legacy:` signature. The first real document check adopts them silently (see

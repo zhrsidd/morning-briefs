@@ -4,7 +4,7 @@ import type { Env } from "../src/types";
 export const OWNER = "424242";
 export const PAGE_A = "11111111-1111-1111-1111-111111111111";
 export const PAGE_B = "22222222-2222-2222-2222-222222222222";
-export const DS = "421d6f67-939b-831f-9681-07cf1a2a96d0";
+export const DS = "00000000-aaaa-bbbb-cccc-000000000000";
 
 export function makeEnv(over: Partial<Env> = {}): Env {
   return {

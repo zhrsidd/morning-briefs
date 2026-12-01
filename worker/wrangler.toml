@@ -25,8 +25,7 @@ migrations_dir = "migrations"
 TIMEZONE = "Asia/Qatar"
 # shadow = run everything, store the briefing, send NOTHING. live = deliver to Telegram. Change only at cutover.
 DELIVERY_MODE = "shadow"
-NOTION_DATA_SOURCE_ID = "421d6f67-939b-831f-9681-07cf1a2a96d0"
-NOTION_DB_URL = "https://app.notion.com/p/f39d6f67939b8346955581ee30b5bfe7"
-NOTICES_DOC_ID = "1IuGUp2-TbJTTdEbpYAkMmhO1lg22ZkPoLPesb-nIkhE"
+# NOTION_DATA_SOURCE_ID, NOTION_DB_URL and NOTICES_DOC_ID identify your private workspace, so they are NOT in git:
+# set them with `wrangler secret put` (see DEPLOYMENT.md).
 # Workers AI model; must be one available on the Free plan. AI is OFF until /settings ai on.
 AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
