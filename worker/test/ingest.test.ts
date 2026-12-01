@@ -17,6 +17,18 @@ describe("signed handoff endpoint", () => {
     expect((await handleIngest(env, "notices", await signed(env, "notices", body), now)).status).toBe(200);
     expect((await getSnapshot(env.DB, "ingest:notices"))!.payload).toContain("Topic: x");
   });
+  it("accepts the Apps Script ASCII-escaped body with emoji, a split surrogate pair and curly quotes", async () => {
+    const env = makeEnv();
+    // Same escaping as apps-script/Code.gs post_(): every non-ASCII UTF-16 unit becomes \uXXXX before signing.
+    const escapeAscii = (s: string) => s.replace(/[\u007f-￿]/g, (c) => "\\u" + ("0000" + c.charCodeAt(0).toString(16)).slice(-4));
+    const subject = "Trip \u{1F600} ’quoted’ café";
+    const cutSnippet = "snippet ends mid-emoji \ud83d"; // a 300-char slice can split a surrogate pair
+    const body = escapeAscii(JSON.stringify({ messages: [{ messageId: "m1", threadId: "t1", subject, fromDomain: "example.org", receivedAt: "2026-12-01T01:00:00Z", link: "https://mail.test/t1", snippet: cutSnippet }] }));
+    expect([...body].every((ch) => ch.charCodeAt(0) < 128)).toBe(true);
+    expect((await handleIngest(env, "gmail", await signed(env, "gmail", body), now)).status).toBe(200);
+    const stored = JSON.parse((await getSnapshot(env.DB, "ingest:gmail"))!.payload) as { messages: { subject: string }[] };
+    expect(stored.messages[0]!.subject).toBe(subject);
+  });
   it.each([["bad signature", "0".repeat(64), undefined], ["tampered body", undefined, "tamper"]])("rejects %s", async (_n, sig, tamper) => {
     const env = makeEnv();
     const body = JSON.stringify({ text: "hello" });
