@@ -24,7 +24,8 @@ function pushNotices() {
   var id = p.getProperty('NOTICES_DOC_ID') || DocumentApp.getActiveDocument().getId();
   var text = DocumentApp.openById(id).getBody().getText();
   if (!text || !text.trim()) throw new Error('document text is empty; not pushing');
-  var body = JSON.stringify({ text: text });
+  // Escape non-ASCII as \uXXXX so the signed text and the bytes sent are identical ASCII (encoding-proof).
+  var body = JSON.stringify({ text: text }).replace(/[\u007f-￿]/g, function (c) { return '\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4); });
   var ts = String(Math.floor(Date.now() / 1000));
   var sig = Utilities.computeHmacSha256Signature(ts + '.notices.' + body, secret)
     .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');

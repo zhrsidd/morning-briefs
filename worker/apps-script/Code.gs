@@ -17,9 +17,18 @@ function pushAll() {
   const p = PropertiesService.getScriptProperties();
   const url = p.getProperty('WORKER_URL'), secret = p.getProperty('INGEST_SECRET');
   if (!url || !secret) throw new Error('WORKER_URL / INGEST_SECRET not set');
-  post_(url, secret, 'calendar', { events: calendar_() });
-  post_(url, secret, 'notices', { text: DocumentApp.openById(p.getProperty('NOTICES_DOC_ID')).getBody().getText() });
-  post_(url, secret, 'gmail', { messages: gmail_() });
+  // Each source is pushed independently so one failure (e.g. Gmail) never blocks the others.
+  const jobs = [
+    ['calendar', function () { return { events: calendar_() }; }],
+    ['notices', function () { return { text: DocumentApp.openById(p.getProperty('NOTICES_DOC_ID')).getBody().getText() }; }],
+    ['gmail', function () { return { messages: gmail_() }; }],
+  ];
+  const errors = [];
+  jobs.forEach(function (j) {
+    try { post_(url, secret, j[0], j[1]()); console.log('ok: ' + j[0]); }
+    catch (e) { errors.push(j[0] + ': ' + e.message); }
+  });
+  if (errors.length) throw new Error(errors.join(' | '));
 }
 
 function calendar_() {
@@ -42,11 +51,13 @@ function gmail_() {
 }
 
 function post_(url, secret, source, payload) {
-  const body = JSON.stringify(payload);
+  // Escape every non-ASCII UTF-16 unit as \uXXXX so the signed text and the bytes sent are identical ASCII,
+  // whatever Apps Script does with encodings (emoji, curly quotes, a snippet cut mid-surrogate-pair, ...).
+  const body = JSON.stringify(payload).replace(/[\u007f-￿]/g, function (c) { return '\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4); });
   const ts = String(Math.floor(Date.now() / 1000));
   const sig = Utilities.computeHmacSha256Signature(ts + '.' + source + '.' + body, secret)
     .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
   const res = UrlFetchApp.fetch(url + '/ingest/' + source, { method: 'post', contentType: 'application/json', payload: body,
     headers: { 'X-Timestamp': ts, 'X-Signature': sig }, muteHttpExceptions: true });
-  if (res.getResponseCode() !== 200) throw new Error(source + ' ingest failed: HTTP ' + res.getResponseCode());
+  if (res.getResponseCode() !== 200) throw new Error(source + ' ingest failed: HTTP ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 60));
 }
