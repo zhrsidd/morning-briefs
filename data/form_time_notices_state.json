@@ -1,8 +1,8 @@
 {
   "source_url": "https://docs.google.com/document/d/1IuGUp2-TbJTTdEbpYAkMmhO1lg22ZkPoLPesb-nIkhE/edit",
   "source_title": "Year 12 Form Time Notices  ",
-  "last_checked_qatar": "2026-11-28",
-  "last_doc_modified": "2026-11-23T11:26:44.803Z",
+  "last_checked_qatar": "2026-12-01",
+  "last_doc_modified": "2026-11-30T12:50:13.052Z",
   "known_notices": [
     {
       "date": "30.8.26",
@@ -75,15 +75,30 @@
       "staff": "Ms Jackson",
       "topic": "Common Room Closed",
       "signature": "fb7f0796"
+    },
+    {
+      "date": "28.11.26",
+      "staff": "Mr Ahmed",
+      "topic": "Cybersecurity Videos",
+      "signature": "fdfd2c4b"
+    },
+    {
+      "date": "28.11.26",
+      "staff": "Mrs North",
+      "topic": "1st Chapter Thursday",
+      "signature": "3f98d7a7"
     }
   ],
-  "brief_date": "2026-11-28",
+  "brief_date": "2026-12-01",
   "check_status": "checked",
-  "updates": [],
+  "updates": [
+    "Mandatory Ministry cybersecurity videos on Google Classroom must be completed by 10 Dec.",
+    "Optional First Chapter Thursday murder mystery reading in the library at first break on 3 Dec."
+  ],
   "upcoming": [
-    "29 Nov: Year 12 common room closed first break (information only).",
+    "3 Dec: First Chapter Thursday, library, first break (optional).",
     "7 Dec: Year 12 grade reports (information only).",
-    "Year 12 Student Council: Week A Sundays, first break, S4-G17 (participation dependent).",
+    "10 Dec: Ministry cybersecurity videos due (required).",
     "5–23 Jan 2027: modular examination period (individual papers unconfirmed)."
   ]
 }
