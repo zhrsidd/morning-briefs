@@ -35,6 +35,8 @@ npx wrangler deploy
 curl https://morning-brief.<subdomain>.workers.dev/healthz        # {"ok":true}
 curl -H "Authorization: Bearer $ADMIN_TOKEN" https://…/admin/status
 ```
+On a brand-new Cloudflare account the first `wrangler deploy` asks you to register a `workers.dev` subdomain (an interactive yes/name prompt; it fails in non-interactive shells). If you pipe a generated value into `wrangler secret put` (e.g. `ADMIN_TOKEN`), strip the trailing newline with `tr -d '\n'`, otherwise the stored value never matches what you send.
+
 Alternatively use the manual **Worker Deploy** GitHub workflow (needs `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` secrets) — `wrangler deploy` from your machine or Cloudflare *Workers Builds* (git integration) work without Actions minutes.
 
 In shadow mode the cron runs the real pipeline each morning and stores the rendered briefing, but sends nothing and does **not** touch the Telegram webhook, so the old Vercel webhook keeps working. Compare `/admin/status` and the stored briefing with what you expect for a couple of days. For an on-demand preview without waiting: `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" …/admin/tick` (only runs stages that are due).
@@ -48,7 +50,7 @@ From then on only new, edited or removed notices appear. (Do this before going l
 
 ## 5. Google access
 Preferred, least privilege, read-only: an OAuth client in a Google Cloud project with scopes `calendar.readonly`, `documents.readonly`, `gmail.readonly`, then a one-time consent (👤) to obtain a refresh token. **School Workspace accounts frequently block third-party OAuth apps and Apps Script external requests.** If consent is refused with an admin-policy error, do not try to bypass it: ask the Workspace administrator to allow the app, or use the fallbacks, in order:
-1. `worker/apps-script/Code.gs` run from your own account (needs Apps Script + `UrlFetchApp` allowed), posting to `/ingest/*` with an HMAC signature;
+1. `worker/apps-script/Code.gs` run from your own account (needs Apps Script + `UrlFetchApp` allowed), posting to `/ingest/*` with an HMAC signature. It pushes Calendar, the notices Doc and recent Gmail metadata; for a Doc that is not public but where you do not want Calendar/Gmail access, use `worker/apps-script/NoticesOnly.gs` instead (Docs read access only). Generate `INGEST_SECRET` as 32+ random characters with no trailing newline (`openssl rand -hex 24 | tr -d '\n' | npx wrangler secret put INGEST_SECRET`) and put the same value in the script properties; a newline in a piped secret silently breaks exact-match checks;
 2. keep the existing ChatGPT automation and have it POST the same JSON to `/ingest/*` (it can also keep updating Notion as today).
 With no Google access at all the brief still works from Notion and clearly shows Calendar/Notices/Email as ⚪ not connected.
 

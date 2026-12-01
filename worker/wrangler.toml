@@ -2,6 +2,8 @@ name = "morning-brief"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 workers_dev = true
+# Only the main workers.dev URL is served; no extra per-version preview URLs.
+preview_urls = false
 # Free plan: 50 external subrequests / 10 ms CPU per invocation. Stages are split to stay inside this.
 
 [triggers]
