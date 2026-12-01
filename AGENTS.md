@@ -1,6 +1,6 @@
 # Agent guide
 
-Personal Telegram morning-briefing assistant. **Active system: `worker/` (Cloudflare Worker + D1).** Legacy v1 (Python, Vercel function, Actions delivery, committed notices JSON) has been removed; it lives only in git history at `b9d3f5d`. Don't resurrect it, and never commit private school data.
+Personal Telegram morning-briefing assistant. **Active system: `worker/` (Cloudflare Worker + D1).** Legacy v1 (Python, Vercel function, Actions delivery, committed notices JSON) has been removed; it lives only in git history at `5b0339f`. Don't resurrect it, and never commit private school data.
 
 ## Commands (run from `worker/`)
 `npm ci` · `npm run check` (= typecheck + lint + test + `wrangler deploy --dry-run`) · `npx vitest run test/<file>.test.ts`.

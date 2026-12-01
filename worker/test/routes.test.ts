@@ -44,6 +44,14 @@ describe("HTTP surface", () => {
     expect(await r.json()).toEqual({ ok: true, mode: "live" });
     expect((await call(env, "/admin/mode", { method: "POST", headers: { authorization: `Bearer ${env.ADMIN_TOKEN}` }, body: JSON.stringify({ mode: "bogus" }) })).status).toBe(400);
   });
+  it("baseline-notices marks existing notices announced so only future changes are reported", async () => {
+    const env = makeEnv();
+    await env.DB.prepare("INSERT INTO notices (signature,notice_key,date_text,staff,topic,summary,status,first_seen,last_seen) VALUES ('s','k','d','st','t','x','active','x','x')").run();
+    const h = { authorization: `Bearer ${env.ADMIN_TOKEN}` };
+    expect((await call(env, "/admin/baseline-notices", { method: "POST", headers: h })).status).toBe(200);
+    expect((await env.DB.prepare("SELECT announced_on FROM notices").first<{ announced_on: string | null }>())!.announced_on).not.toBeNull();
+    expect((await call(env, "/admin/baseline-notices", { method: "POST" })).status).toBe(404);
+  });
   it("unknown paths 404", async () => expect((await call(makeEnv(), "/.env")).status).toBe(404));
 });
 void OWNER; void tgAny; void fakeFetch;

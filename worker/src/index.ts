@@ -31,6 +31,12 @@ async function admin(env: Env, req: Request, path: string, now: Date): Promise<R
     if (body.mode === "live") await run(env.DB, "UPDATE briefing_runs SET delivery_state='pending' WHERE run_date=? AND delivery_state='shadow'", qatarDate(now));
     return json({ ok: true, mode: body.mode });
   }
+  if (path === "/admin/baseline-notices" && req.method === "POST") {
+    // First-run helper: treat every notice currently in the document as already announced, so only future
+    // changes appear in briefings (the v1 notices state no longer exists to import).
+    const n = await run(env.DB, "UPDATE notices SET announced_on=? WHERE status='active' AND announced_on IS NULL", qatarDate(now));
+    return json({ ok: true, baselined: n });
+  }
   if (path === "/admin/register-webhook" && req.method === "POST") {
     const url = new URL(req.url);
     await tg(env, "setWebhook", { url: `${url.origin}/telegram`, secret_token: env.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ["message", "callback_query"], drop_pending_updates: false });

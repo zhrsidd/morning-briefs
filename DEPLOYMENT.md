@@ -39,12 +39,12 @@ Alternatively use the manual **Worker Deploy** GitHub workflow (needs `CLOUDFLAR
 
 In shadow mode the cron runs the real pipeline each morning and stores the rendered briefing, but sends nothing and does **not** touch the Telegram webhook, so the old Vercel webhook keeps working. Compare `/admin/status` and the stored briefing with what you expect for a couple of days. For an on-demand preview without waiting: `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" …/admin/tick` (only runs stages that are due).
 
-## 4. Seed notices state (so migration doesn't announce old notices) 👤
+## 4. Baseline the notices (so old notices aren't announced as new) 👤
+After the first successful collect+analyse (shadow mode is fine; run `…/admin/tick` after 05:45 Qatar, or wait a morning), mark everything currently in the document as already announced:
 ```bash
-git show b9d3f5d:data/form_time_notices_state.json > /tmp/notices-v1.json   # legacy handoff, from history
-node scripts/migrate-notices.mjs /tmp/notices-v1.json > /tmp/seed.local.sql   # local only, never commit
-npx wrangler d1 execute morning-brief --remote --file /tmp/seed.local.sql
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://…/admin/baseline-notices   # {"ok":true,"baselined":N}
 ```
+From then on only new, edited or removed notices appear. (Do this before going live.)
 
 ## 5. Google access
 Preferred, least privilege, read-only: an OAuth client in a Google Cloud project with scopes `calendar.readonly`, `documents.readonly`, `gmail.readonly`, then a one-time consent (👤) to obtain a refresh token. **School Workspace accounts frequently block third-party OAuth apps and Apps Script external requests.** If consent is refused with an admin-policy error, do not try to bypass it: ask the Workspace administrator to allow the app, or use the fallbacks, in order:

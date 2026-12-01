@@ -10,7 +10,7 @@ Private personal academic assistant delivered through your existing Telegram bot
 | Deployed to Cloudflare | **Not yet** — needs your Cloudflare login/token and secrets ([DEPLOYMENT.md](DEPLOYMENT.md)) |
 | Verified delivery to your Telegram | **Not yet** — never sent from the agent environment by design |
 | Direct Google access (Gmail/Docs/Calendar) | Implemented; **unverified** — needs OAuth consent and may be blocked by the school Workspace admin. Fallbacks documented |
-| Legacy v1 (Actions + Vercel + ChatGPT) | **Removed from this branch** (old Python/Vercel/workflows and the committed notices JSON). It remains on `main` until this PR is merged and in git history (last legacy commit `b9d3f5d`) for rollback — see [MIGRATION.md](MIGRATION.md) |
+| Legacy v1 (Actions + Vercel + ChatGPT) | **Removed from this branch** (old Python/Vercel/workflows and the committed notices JSON). It remains on `main` until this PR is merged and in git history (last legacy commit `5b0339f`) for rollback — see [MIGRATION.md](MIGRATION.md) |
 
 ## How it works
 A Cloudflare Worker with one 5-minute cron tick runs a persistent, idempotent pipeline each Qatar morning:
@@ -42,4 +42,4 @@ Target additional cost: **$0/month** (Workers Free, D1 Free, Workers AI free all
 [ARCHITECTURE](ARCHITECTURE.md) · [DEPLOYMENT](DEPLOYMENT.md) · [SECURITY](SECURITY.md) · [MIGRATION](MIGRATION.md) · [AGENTS](AGENTS.md) · [CLAUDE](CLAUDE.md) · [.env.example](.env.example)
 
 ## Legacy v1
-Removed from the tree. Recoverable from git history at commit `b9d3f5d` (`git show b9d3f5d:<path>`). Merging this PR deletes the legacy GitHub workflow, so the old scheduled run cannot coexist with the Worker.
+Removed from the tree. Recoverable from git history at commit `5b0339f` (`git show 5b0339f:<path>`); real ids were replaced by placeholders. Merging this PR deletes the legacy GitHub workflow, so the old scheduled run cannot coexist with the Worker.
