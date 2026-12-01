@@ -30,6 +30,9 @@ concurrency:
 
 jobs:
   notion-to-telegram:
+    # Cutover kill switch: set repository variable LEGACY_BRIEF_ENABLED=false once the Cloudflare Worker is
+    # live, so the old and new systems can never both send the scheduled briefing. Manual/push runs are unaffected.
+    if: github.event_name != 'schedule' || vars.LEGACY_BRIEF_ENABLED != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:

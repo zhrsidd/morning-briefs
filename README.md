@@ -1,53 +1,45 @@
 # Morning Briefings
 
-Private [GitHub Actions](https://github.com/zhrsidd/morning-briefs/actions) setup for the personal [@your_telegram_bot](https://t.me/your_telegram_bot) Telegram notification bot.
+Private personal academic assistant delivered through [@your_telegram_bot](https://t.me/your_telegram_bot): a concise 06:00 (Asia/Qatar) briefing from Notion Master Tasks, Google Calendar, the Year 12 Form Time Notices document and Gmail, plus interactive Telegram commands.
 
-## Status
+## Status — read this first
 
-- **Telegram connection:** Verified using the [Telegram smoke test](https://github.com/zhrsidd/morning-briefs/actions/workflows/telegram-smoke-test.yml). The API accepted the message.
-- **Daily task briefing:** Workflow installed; requires the additional `NOTION_API_KEY` GitHub Actions secret to read Master Tasks. Until it exists, scheduled jobs **skip without sending**, rather than reporting success incorrectly.
-- **Delivery time:** ~06:00 Qatar (03:00 UTC) daily, subject to normal GitHub Actions scheduling delays. This follows the separate ChatGPT early-morning Gmail/Drive-to-Notion automation; the digest is a fresh **Notion snapshot**, not a direct copy of the ChatGPT text.
+| Item | State |
+|---|---|
+| v2 Cloudflare Worker (`worker/`) | **Implemented and tested** (152 automated tests, typecheck, lint, production build dry-run pass) |
+| Deployed to Cloudflare | **Not yet** — needs your Cloudflare login/token and secrets ([DEPLOYMENT.md](DEPLOYMENT.md)) |
+| Verified delivery to your Telegram | **Not yet** — never sent from the agent environment by design |
+| Direct Google access (Gmail/Docs/Calendar) | Implemented; **unverified** — needs OAuth consent and may be blocked by the school Workspace admin. Fallbacks documented |
+| Legacy v1 (Actions + Vercel + ChatGPT) | Still in the repo for rollback. **GitHub Actions is currently blocked by a billing/spending-limit failure** (no scheduled run has started since 27 Nov), see [MIGRATION.md](MIGRATION.md) |
 
-## Required GitHub Actions secrets
+## How it works
+A Cloudflare Worker with one 5-minute cron tick runs a persistent, idempotent pipeline each Qatar morning:
 
-Go to **Settings → Secrets and variables → Actions → Repository secrets** in this private repository.
+| Qatar time | Stage |
+|---|---|
+| 05:40 | collect – Notion tasks, Calendar, notices document, Gmail (each isolated; failure of one never blocks the rest) |
+| 05:45 | analyse – notice diff (new/amended/removed), email obligation extraction (deterministic; optional AI) |
+| 05:50 | sync – approved obligations → Notion (no duplicates, never overwrites your edits, never deletes) |
+| 06:00 | deliver – exactly-once Telegram delivery, multi-part messages split at section boundaries |
+| 06:05 | verify – confirms delivery, recovers confirmed failures, warns (without resending) if status is unknown |
 
-| Secret | Purpose | Status |
-| --- | --- | --- |
-| `TELEGRAM_BOT_TOKEN` | Token from Telegram's verified @BotFather | Confirmed working by smoke test |
-| `TELEGRAM_CHAT_ID` | Your own private Telegram chat ID | Confirmed working by smoke test |
-| `NOTION_API_KEY` | Personal Notion access token or dedicated Notion integration token with **read** permission to Master Tasks | **Still needed** |
+Late policy: delivered late (marked) until 12:00, then skipped with a one-line notice. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Never commit or paste the token into issues, logs, messages or repository files.**
+## Telegram commands
+`/brief` fresh briefing · `/today` · `/week` · `/tasks` (paged) · `/notices` · `/email` · `/add <task> [by date] [!high]` · `/done <text>` · `/snooze <text> [to date]` · `/status` (integration + delivery health) · `/settings` (`time HH:MM`, `ai on|off`) · `/help`.
+Natural language works too: “remind me to finish physics by Thursday”, “what assessments do I have next week?”, “what emails need a response?”, “move my maths practice to tomorrow”. Ambiguous or state-changing requests ask for confirmation; the ✅ Done buttons on briefings work exactly as before. Only your private chat is accepted.
 
-The Notion target is [Master Tasks](https://app.notion.com/p/REDACTED_NOTION_DB_ID), whose data-source ID is `00000000-aaaa-bbbb-cccc-000000000000`. For a new integration, grant it access to this database only, with read-content capability. The script uses Notion's `2025-09-03` data-source query API and never modifies Notion.
+## Develop
+```bash
+cd worker && npm ci && npm run check      # typecheck, lint, tests, build dry-run
+```
+Local D1 is simulated with real SQLite in tests; no network or production chat is touched.
 
-## Test and run
+## Cost and free-tier limits
+Target additional cost: **$0/month** (Workers Free, D1 Free, Workers AI free allocation; the free plans stop at their limits, they do not bill). Estimated daily use: ~290 cron invocations, ≈300–600 D1 row reads, <50 writes, 0 AI neurons unless you enable AI (then ≈ a few hundred). Verified limits and the one real risk (10 ms CPU per invocation on Free) are in ARCHITECTURE.md and DEPLOYMENT.md.
 
-1. After adding `NOTION_API_KEY`, visit [Telegram Morning Notion Brief](https://github.com/zhrsidd/morning-briefs/actions/workflows/telegram-morning-brief.yml).
-2. Select **Run workflow**, leaving **preview_only** checked. The run should report the count of Notion active tasks read, but send nothing and disclose no task details in logs.
-3. Run it again with **preview_only unchecked** to send a real Telegram digest. Check the bot's private chat.
-4. Future scheduled runs send automatically if all three secrets are configured. To stop them, disable the workflow in GitHub Actions.
+## Documents
+[ARCHITECTURE](ARCHITECTURE.md) · [DEPLOYMENT](DEPLOYMENT.md) · [SECURITY](SECURITY.md) · [MIGRATION](MIGRATION.md) · [AGENTS](AGENTS.md) · [CLAUDE](CLAUDE.md) · [.env.example](.env.example)
 
-## Form-time notices change monitoring
-
-The daily ChatGPT morning automation (scheduled for 05:00 Qatar) reads the starred [Year 12 Form Time Notices Google Doc](https://docs.google.com/document/d/REDACTED_DOC_ID/edit), checks relevant new/edited and upcoming entries, and updates Notion with confirmed individual tasks. It also maintains `data/form_time_notices_state.json` in this private repo: a compact list of known notice-section signatures, the last checked date and up to five short notice changes plus four upcoming items. The full school document is **not** stored here. The Telegram script trusts `last_checked_qatar` as the Qatar-local check date (with `brief_date` as a legacy fallback). It shows a fresh notice section only after a successful same-day check; stale, failed, missing, and invalid handoffs have distinct warnings. The 05:00 Qatar source check runs before the 06:00 Qatar Telegram briefing. GitHub scheduled jobs can start late; on a failed or missing source check, the Telegram message reports that condition instead of claiming there were no changes.
-
-## What the message includes
-
-- New or changed Year 12 form-time notices, plus upcoming school events (if that morning's check completed)
-- Overdue items and tasks due today
-- Scheduled tests/meetings and other obligations in the next 7 days
-- Dated items 8–14 days ahead
-- A few undated, high-priority items
-- A link to the full Notion Master Tasks database
-
-It excludes completed tasks and truncates long summaries to fit Telegram's message limits. It does **not** read Gmail directly, create duplicate tasks or transmit full task data to GitHub logs. The ChatGPT morning automation reviews Gmail, checks the starred notices document, updates Notion, and refreshes the compact GitHub notices state. It must complete the source check before the 06:00 Qatar Telegram delivery. The GitHub script only reads that state.
-
-## Security and limitations
-
-- Keep this repository **private** and both tokens in encrypted GitHub Actions secrets.
-- Telegram messages travel through Telegram and GitHub Actions. Do not use this for sensitive personal records.
-- Code pushes run offline tests and, once the Notion secret is available, a read-only Notion preview; they never send Telegram messages.
-- If Notion is inaccessible or the Telegram API rejects delivery, the live job fails and the details are available in the Actions run. The sender does not falsely report success.
-- GitHub Actions scheduled jobs may start later than their nominal cron time.
+## Legacy v1 (kept for rollback until retired)
+`.github/workflows/telegram-morning-brief.yml` + `scripts/telegram_morning_brief.py` (Notion digest), `api/telegram.js` (Vercel Done-button webhook, see `TELEGRAM_DONE_SETUP.md`), and `data/form_time_notices_state.json` (maintained by a ChatGPT automation). Its scheduled run can be switched off with the repository variable `LEGACY_BRIEF_ENABLED=false` once the Worker is live, so both can never send the scheduled briefing.
