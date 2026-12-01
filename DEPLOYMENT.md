@@ -19,6 +19,9 @@ npx wrangler d1 migrations apply morning-brief --remote
 npx wrangler secret put TELEGRAM_BOT_TOKEN
 npx wrangler secret put TELEGRAM_CHAT_ID
 npx wrangler secret put NOTION_API_KEY
+npx wrangler secret put NOTION_DATA_SOURCE_ID    # Master Tasks data-source id (kept out of git)
+npx wrangler secret put NOTION_DB_URL            # link shown under the briefing
+npx wrangler secret put NOTICES_DOC_ID           # id from the notices Google Doc URL
 npx wrangler secret put TELEGRAM_WEBHOOK_SECRET   # 32+ chars: A-Z a-z 0-9 _ -  (new value; do not reuse the Vercel one if you want clean rollback)
 npx wrangler secret put ADMIN_TOKEN               # 32+ random chars; protects /admin/*
 npx wrangler secret put INGEST_SECRET             # only if using the Apps Script / ChatGPT handoff
@@ -32,13 +35,14 @@ npx wrangler deploy
 curl https://morning-brief.<subdomain>.workers.dev/healthz        # {"ok":true}
 curl -H "Authorization: Bearer $ADMIN_TOKEN" https://…/admin/status
 ```
-Alternatively use the manual **Worker Deploy** GitHub workflow (needs `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` secrets) — note GitHub Actions is currently blocked on this repo by a billing/spending-limit problem, so `wrangler deploy` or Cloudflare *Workers Builds* (git integration) is the reliable route.
+Alternatively use the manual **Worker Deploy** GitHub workflow (needs `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` secrets) — `wrangler deploy` from your machine or Cloudflare *Workers Builds* (git integration) work without Actions minutes.
 
-In shadow mode the cron runs the real pipeline each morning and stores the rendered briefing, but sends nothing and does **not** touch the Telegram webhook, so the legacy system keeps working. Compare `/admin/status` and the stored briefing with what the old system sends for a few days. For an on-demand preview without waiting: `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" …/admin/tick` (only runs stages that are due).
+In shadow mode the cron runs the real pipeline each morning and stores the rendered briefing, but sends nothing and does **not** touch the Telegram webhook, so the old Vercel webhook keeps working. Compare `/admin/status` and the stored briefing with what you expect for a couple of days. For an on-demand preview without waiting: `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" …/admin/tick` (only runs stages that are due).
 
 ## 4. Seed notices state (so migration doesn't announce old notices) 👤
 ```bash
-node scripts/migrate-notices.mjs ../data/form_time_notices_state.json > /tmp/seed.local.sql
+git show b9d3f5d:data/form_time_notices_state.json > /tmp/notices-v1.json   # legacy handoff, from history
+node scripts/migrate-notices.mjs /tmp/notices-v1.json > /tmp/seed.local.sql   # local only, never commit
 npx wrangler d1 execute morning-brief --remote --file /tmp/seed.local.sql
 ```
 
@@ -53,9 +57,9 @@ Gmail scope note: `gmail.readonly` is the narrowest scope that supports search +
 ## 6. Controlled production cutover 👤 (do in this order)
 1. Shadow mode has produced correct briefings for ≥ 2–3 mornings (`/admin/status`, `GET /admin/export`).
 2. Re-point the Telegram webhook to the Worker: `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" …/admin/register-webhook`. Buttons on old messages keep working (`d:<page id>` payloads are unchanged).
-3. In GitHub → Settings → Variables set `LEGACY_BRIEF_ENABLED=false` (the legacy workflow's scheduled run is then skipped). Leave the ChatGPT automation running for now as the fallback source.
+3. Merge the PR: it deletes the legacy GitHub workflow, so the old scheduled run (which may resume now that Actions works again) cannot send alongside the Worker. **Do this before step 4.** Then stop the ChatGPT automation's *git commit* step (or the whole automation if you use direct Google access) — otherwise it will re-create `data/form_time_notices_state.json` on `main`. If you want it as the Google fallback, change it to POST to `/ingest/*` instead.
 4. Go live: `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"mode":"live"}' …/admin/mode`.
-5. Next morning verify: message arrived at ≈06:00 Qatar, `/status` shows `sent`, buttons work. Only then retire the Vercel project, `data/*.json` commits and the legacy workflow (see MIGRATION.md).
+5. Next morning verify: message arrived at ≈06:00 Qatar, `/status` shows `sent`, buttons work. Only then delete the Vercel project (see MIGRATION.md).
 
 ## 7. Operations
 * **Backup**: `npx wrangler d1 export morning-brief --remote --output backup.sql` (full) or `GET /admin/export` (state/metadata JSON, no secrets).

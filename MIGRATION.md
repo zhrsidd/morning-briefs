@@ -21,26 +21,26 @@ Not verifiable from here (needs you): whether the Telegram webhook is currently 
 | Risk | Handling |
 |---|---|
 | Old messages' buttons stop working at cutover | Same payload format; handled by the new Worker |
-| Double briefings during overlap | `LEGACY_BRIEF_ENABLED=false` skips the legacy *scheduled* run; Worker starts in `shadow` and only goes `live` via an explicit admin call |
+| Double briefings during overlap | Merging deletes the legacy workflow; Worker starts in `shadow` and only goes `live` via an explicit admin call |
 | Notices re-announced after migration | `migrate-notices.mjs` seeds `legacy:` signatures that the first real check adopts silently |
 | Worker free-plan CPU (10 ms) | Stages split + lease-based recovery; fallback is a billing decision for you (DEPLOYMENT.md) |
 | Calendar/Gmail unavailable (school Workspace policy) | Sources degrade independently and say so; ingest fallback keeps ChatGPT collection usable |
 | Behaviour change: v1 truncated at 3 900 chars | v2 splits into multiple messages at section boundaries instead of dropping content |
 
 ## 2. What changed in the repo
-New: `worker/` (Worker, D1 migrations, tests, Apps Script fallback, notice migration script), `.github/workflows/worker-ci.yml` (tests only) and `worker-deploy.yml` (manual), docs. Changed: legacy `telegram-morning-brief.yml` gets a kill switch for its *scheduled* trigger. **Untouched on purpose** so rollback stays possible: `api/telegram.js`, `scripts/telegram_morning_brief.py`, `tests/`, `data/`, the other workflows.
+New: `worker/` (Worker, D1 migrations, tests, Apps Script fallback, notice migration script), `.github/workflows/worker-ci.yml` (tests only) and `worker-deploy.yml` (manual), docs.
+**Removed on this branch** (at the owner's request, to drop old infrastructure and private-derived data): `api/` (Vercel webhook), `scripts/` (Python digest), `tests/` (legacy tests), `data/` (committed notices JSON), `TELEGRAM_DONE_SETUP.md`, root `package.json`, and the four legacy workflows. Workspace-identifying ids (Notion data-source id/URL, notices doc id) moved from `wrangler.toml` to Cloudflare secrets. Everything removed is still in git history; the last legacy commit is `b9d3f5d`. **History was not rewritten**: `data/form_time_notices_state.json` (staff names/topics) and the ids remain visible in history and on `main` until you decide to purge them (needs a force-push of `main`; ask and it can be prepared, but forks/caches of a public repo cannot be recalled).
 
 ## 3. Cutover checklist
-Follow DEPLOYMENT.md §3–§6. In short: deploy shadow → seed notices → watch ≥2 mornings → register webhook → `LEGACY_BRIEF_ENABLED=false` → `/admin/mode live` → verify the 06:00 message.
+Follow DEPLOYMENT.md §3–§6. In short: deploy shadow → seed notices → watch ≥2 mornings → register webhook → merge this PR (deletes the legacy workflow; stop the ChatGPT git-commit step) → `/admin/mode live` → verify the 06:00 message.
 
-## 4. Retiring legacy (only after ≥ 3 verified mornings)
-1. Disable (don't delete yet) `telegram-morning-brief.yml`; remove Vercel project; keep ChatGPT automation until Google access or the ingest path is confirmed working, then stop its daily `data/*.json` commit.
-2. After 2 more weeks, delete `api/`, `scripts/`, `tests/`, `data/`, legacy workflows in a separate PR.
+## 4. Retiring the remaining legacy pieces (after ≥ 3 verified mornings)
+Delete the Vercel project; stop (or repoint to `/ingest/*`) the ChatGPT automation so it no longer commits `data/*.json` to `main`.
 
-## 5. Rollback (any time before step 4.2)
+## 5. Rollback
 1. `POST /admin/mode {"mode":"shadow"}` (Worker stops sending immediately).
-2. Re-register the old webhook: `curl -X POST https://api.telegram.org/bot<TOKEN>/setWebhook -d url=<vercel url>/api/telegram -d secret_token=<old secret> -d 'allowed_updates=["callback_query"]'` (the old secret is the Vercel `TELEGRAM_WEBHOOK_SECRET`).
-3. Set `LEGACY_BRIEF_ENABLED=true` (or delete the variable) and fix the GitHub billing issue — Actions will not run otherwise.
+2. Restore legacy code from history: `git revert` the removal commit, or `git checkout b9d3f5d -- api scripts tests data .github/workflows package.json`, redeploy the Vercel project and fix GitHub Actions billing/public-repo status.
+3. Re-register the old webhook: `curl -X POST https://api.telegram.org/bot<TOKEN>/setWebhook -d url=<vercel url>/api/telegram -d secret_token=<old secret> -d 'allowed_updates=["callback_query"]'` (the old secret is the Vercel `TELEGRAM_WEBHOOK_SECRET`).
 4. State in D1 is retained; re-enable the Worker later with `/admin/mode live`.
 
 ## 6. Status at the time of writing
