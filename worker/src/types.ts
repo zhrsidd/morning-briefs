@@ -41,6 +41,9 @@ export interface Task {
   title: string;
   due: string | null;       // Qatar date
   scheduled: string | null; // Qatar date
+  /** Qatar HH:MM when the Scheduled Date carries a time (a timed event); end only if the range has one. */
+  scheduledTime?: string | null;
+  scheduledEnd?: string | null;
   priority: Priority;
   url?: string;
 }

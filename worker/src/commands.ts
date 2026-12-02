@@ -9,8 +9,8 @@ import { loadSettings, setAiEnabled, setBriefTime } from "./settings";
 import { activeNotices, extractUpcoming } from "./sources/notices";
 import { loadHealth } from "./sources/health";
 import { answerCallback as ackCb, editKeyboard as editKb, editMessage as editMsg, isAuthorized, sendMessage, splitMessage, type Keyboard, type TgUpdate } from "./telegram";
-import { addDays, formatDay, parseNaturalDate, qatarDate } from "./time";
-import type { Env, ExamItem, Task } from "./types";
+import { addDays, formatDay, formatQatarTime, parseNaturalDate, qatarDate, qatarInstant } from "./time";
+import type { CalEvent, Env, ExamItem, Task } from "./types";
 import { collapse, escapeHtml, randomToken } from "./util";
 
 export interface CmdDeps { fetchImpl?: typeof fetch; sleep?: (ms: number) => Promise<void>; now?: Date }
@@ -25,8 +25,8 @@ async function tasksNow(env: Env, deps: CmdDeps): Promise<{ tasks: Task[]; cache
   try {
     return { tasks: await notion.queryActiveTasks({ env, fetchImpl: deps.fetchImpl, sleep: deps.sleep }), cached: false };
   } catch {
-    const rows = await all<{ page_id: string; title: string; due: string | null; scheduled: string | null; priority: Task["priority"]; url: string | null }>(env.DB, "SELECT page_id,title,due,scheduled,priority,url FROM task_cache");
-    return { tasks: rows.map((r) => ({ id: r.page_id, title: r.title, due: r.due, scheduled: r.scheduled, priority: r.priority, url: r.url ?? undefined })), cached: true };
+    const rows = await all<{ page_id: string; title: string; due: string | null; scheduled: string | null; scheduled_time: string | null; scheduled_end: string | null; priority: Task["priority"]; url: string | null }>(env.DB, "SELECT page_id,title,due,scheduled,scheduled_time,scheduled_end,priority,url FROM task_cache");
+    return { tasks: rows.map((r) => ({ id: r.page_id, title: r.title, due: r.due, scheduled: r.scheduled, scheduledTime: r.scheduled_time, scheduledEnd: r.scheduled_end, priority: r.priority, url: r.url ?? undefined })), cached: true };
   }
 }
 const cachedNote = (c: boolean) => (c ? "\n⚠️ <i>Notion unreachable — showing last saved copy.</i>" : "");
@@ -104,6 +104,54 @@ async function doAdd(env: Env, i: Extract<Intent, { type: "add" }>, now: Date, d
   return reply(env, `➕ Added <b>${escapeHtml(i.title)}</b>${i.due ? ` — due ${formatDay(i.due)}` : ""}${i.priority !== "Medium" ? ` (${i.priority})` : ""}.`, [[{ text: "✅ Done", callback_data: `d:${page.id}` }]], deps);
 }
 
+interface ScheduleArgs { title: string; date: string; start: string; end: string | null; taskType: string }
+const qatarIso = (date: string, hm: string) => `${date}T${hm}:00+03:00`;
+
+/** Things already in that window: timed calendar events (last snapshot) and other timed Notion events. Informational only. */
+async function scheduleClashes(env: Env, a: ScheduleArgs): Promise<string[]> {
+  const s0 = qatarInstant(a.date, a.start).getTime();
+  const e0 = a.end ? qatarInstant(a.date, a.end).getTime() : s0 + 30 * 60_000;
+  const hit = (s: number, e: number) => s < e0 && e > s0;
+  const out: string[] = [];
+  const snap = await env.DB.prepare("SELECT payload FROM snapshots WHERE source='calendar'").first<{ payload: string }>();
+  for (const e of JSON.parse(snap?.payload ?? "[]") as CalEvent[]) {
+    if (e.allDay) continue;
+    if (hit(Date.parse(e.start), Date.parse(e.end))) out.push(`${e.title} (${formatQatarTime(e.start)}–${formatQatarTime(e.end)})`);
+  }
+  const rows = await all<{ title: string; scheduled_time: string; scheduled_end: string | null }>(env.DB,
+    "SELECT title,scheduled_time,scheduled_end FROM task_cache WHERE scheduled=? AND scheduled_time IS NOT NULL AND due IS NULL", a.date);
+  for (const r of rows) {
+    const s = qatarInstant(a.date, r.scheduled_time).getTime();
+    if (hit(s, r.scheduled_end ? qatarInstant(a.date, r.scheduled_end).getTime() : s + 30 * 60_000)) out.push(`${r.title} (${r.scheduled_time}${r.scheduled_end ? "–" + r.scheduled_end : ""})`);
+  }
+  return out;
+}
+
+/** Creates the Master Tasks entry (create-only; never edits or deletes) with a timed Scheduled Date. */
+async function createScheduled(env: Env, a: ScheduleArgs, deps: CmdDeps) {
+  const clashes = await scheduleClashes(env, a);
+  const page = await notion.createTask({ env, fetchImpl: deps.fetchImpl, sleep: deps.sleep }, {
+    title: a.title, due: null, priority: "Medium", status: "To Do", taskType: a.taskType,
+    scheduled: { start: qatarIso(a.date, a.start), ...(a.end ? { end: qatarIso(a.date, a.end) } : {}) },
+  });
+  return { page, clashes };
+}
+
+const whenText = (a: ScheduleArgs) => `${formatDay(a.date)} ${a.start}${a.end ? "–" + a.end : ""}`;
+
+async function doSchedule(env: Env, i: Extract<Intent, { type: "schedule" }>, now: Date, deps: CmdDeps) {
+  if (!i.date) return reply(env, `I couldn't understand the day “${escapeHtml(i.dateText ?? "")}”. Try e.g. “… tomorrow at 3pm” or “… on Thursday 14:30”.`, undefined, deps);
+  const a: ScheduleArgs = { title: i.title, date: i.date, start: i.start, end: i.end, taskType: i.taskType };
+  // A time that has already passed is far more likely a typo than intent: ask before writing anything.
+  if (qatarInstant(a.date, a.start).getTime() < now.getTime() - 5 * 60_000) {
+    const token = await savePending(env, { type: "schedule", ...a }, now);
+    return reply(env, `That time has already passed (${whenText(a)}). Schedule <b>${escapeHtml(a.title)}</b> anyway?`, confirmKb(token), deps);
+  }
+  const { page, clashes } = await createScheduled(env, a, deps);
+  return reply(env, `🗓 Scheduled <b>${escapeHtml(a.title)}</b> — ${whenText(a)}.\nSaved to Notion (Master Tasks${a.taskType === "Meeting" ? ", type Meeting" : ""}).` +
+    (clashes.length ? `\n⚠️ Clashes with: ${escapeHtml(clashes.join("; "))}` : "") + (page.url ? `\n<a href="${escapeHtml(page.url)}">Open in Notion</a>` : ""), undefined, deps);
+}
+
 async function execPending(env: Env, token: string, deps: CmdDeps): Promise<string> {
   const row = await one<{ action_json: string; expires_at: string }>(env.DB, "SELECT action_json,expires_at FROM pending_actions WHERE token=?", token);
   // Single-use: only the invocation whose DELETE changes a row may execute.
@@ -116,6 +164,11 @@ async function execPending(env: Env, token: string, deps: CmdDeps): Promise<stri
     return r === "not_found" ? "Task not found in Master Tasks." : r === "already_done" ? "Already completed." : `✅ Done: ${a.title}`;
   }
   if (a.type === "snooze" && a.id && a.due) return (await notion.setDueDate(nctx, a.id, a.due)) === "ok" ? `📆 Moved “${a.title}” to ${formatDay(a.due)}.` : "Task not found.";
+  if (a.type === "schedule") {
+    const sa = a as unknown as ScheduleArgs;
+    const { clashes } = await createScheduled(env, sa, deps);
+    return `🗓 Scheduled “${sa.title}” — ${whenText(sa)}.` + (clashes.length ? ` Clashes with: ${clashes.join("; ")}.` : "");
+  }
   if (a.type === "add") { await notion.createTask(nctx, { title: a.title, due: a.due ?? null, priority: a.priority ?? "Medium", status: "To Do" }); return `➕ Added “${a.title}”.`; }
   return "Unknown action.";
 }
@@ -125,7 +178,7 @@ const HELP = [
   "/brief — fresh briefing now", "/today — today's tasks &amp; schedule", "/week — next 7 days", "/tasks — active tasks",
   "/notices — latest school notices", "/email — important email", "/add &lt;task&gt; [by date] [!high] — create a task",
   "/done &lt;text&gt; — complete a task", "/snooze &lt;text&gt; [to date] — reschedule", "/status — health &amp; delivery",
-  "/settings — preferences", "", "You can also just write: “remind me to finish physics by Thursday”, “what assessments do I have next week?”, “what emails need a response?”, “move maths practice to tomorrow”.",
+  "/settings — preferences", "", "You can also just write: “remind me to finish physics by Thursday”, “what assessments do I have next week?”, “what emails need a response?”, “move maths practice to tomorrow”, “I have a meeting with Mr Smith at 11:40 tomorrow” (adds it to your Notion calendar).",
 ].join("\n");
 
 async function showToday(env: Env, now: Date, deps: CmdDeps) {
@@ -216,6 +269,7 @@ async function runIntent(env: Env, i: Intent, now: Date, deps: CmdDeps) {
     case "add": return doAdd(env, i, now, deps);
     case "done": return doDone(env, i.query, now, deps);
     case "snooze": return doSnooze(env, i, now, today, deps);
+    case "schedule": return doSchedule(env, i, now, deps);
     case "week": return showWeek(env, now, deps);
     case "assessments": return showWeek(env, now, deps, true, i.range === "next_week");
     case "today": return showToday(env, now, deps);

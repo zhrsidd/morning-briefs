@@ -2,7 +2,7 @@ import { all } from "./db";
 import { loadHealth } from "./sources/health";
 import { activeNotices, extractUpcoming } from "./sources/notices";
 import type { Keyboard } from "./telegram";
-import { addDays, diffDays, formatDay, formatQatarTime, qatarDate } from "./time";
+import { addDays, diffDays, formatDay, formatQatarTime, qatarDate, qatarInstant } from "./time";
 import type { CalEvent, Env, ExamItem, HealthKind, Priority, SourceHealth, Task } from "./types";
 import { collapse, escapeHtml } from "./util";
 import { pendingReview } from "./obligations";
@@ -31,12 +31,18 @@ const when = (t: Task): { date: string | null; kind: string } => {
   return { date: null, kind: "" };
 };
 
+/**
+ * A Master Tasks entry whose only date is a timed Scheduled Date is a calendar-like event, not a to-do: it is shown in
+ * the day's schedule and never nags as overdue afterwards.
+ */
+export const isTimedEvent = (t: Task): boolean => !!t.scheduledTime && !!t.scheduled && !t.due;
+
 export function groupTasks(tasks: Task[], today: string) {
   const g = { overdue: [] as Task[], today: [] as Task[], week: [] as Task[], later: [] as Task[], undatedHigh: [] as Task[] };
   for (const t of tasks) {
     const { date } = when(t);
     if (!date) { if (t.priority === "High") g.undatedHigh.push(t); continue; }
-    if (date < today) g.overdue.push(t);
+    if (date < today) { if (!isTimedEvent(t)) g.overdue.push(t); }
     else if (date === today) g.today.push(t);
     else if (date <= addDays(today, 7)) g.week.push(t);
     else if (date <= addDays(today, 14)) g.later.push(t);
@@ -48,7 +54,7 @@ export function groupTasks(tasks: Task[], today: string) {
 
 export const taskLine = (t: Task, today: string, withDate = true): string => {
   const { date, kind } = when(t);
-  const d = date && withDate ? ` <i>(${formatDay(date)}${date < today ? `, ${diffDays(today, date)}d late` : kind === "scheduled" ? ", scheduled" : ""})</i>` : "";
+  const d = date && withDate ? ` <i>(${formatDay(date)}${t.scheduledTime && kind === "scheduled" ? " " + t.scheduledTime : ""}${date < today ? `, ${diffDays(today, date)}d late` : kind === "scheduled" ? ", scheduled" : ""})</i>` : "";
   const title = escapeHtml(collapse(t.title, 90));
   return `• ${t.priority === "High" ? "🔴 " : ""}${t.url ? `<a href="${escapeHtml(t.url)}">${title}</a>` : title}${d}`;
 };
@@ -97,7 +103,8 @@ export function renderBrief(d: BriefData): { text: string; keyboard: Keyboard } 
   const problems = healthLines(d.health, d.now, true);
   if (problems.length) out.push("⚠️ <b>Heads-up</b>\n" + problems.map(escapeHtml).join("\n"));
 
-  const focus = [...g.overdue, ...g.today].sort((a, b) => ORDER[a.priority] - ORDER[b.priority])[0];
+  const dueToday = g.today.filter((t) => !isTimedEvent(t));
+  const focus = [...g.overdue, ...dueToday].sort((a, b) => ORDER[a.priority] - ORDER[b.priority])[0];
   if (focus) out.push(`🎯 <b>Focus first:</b> ${escapeHtml(collapse(focus.title, 90))}`);
   else if (!d.tasksHealthy) out.push("🎯 Task list unavailable — priorities could not be computed.");
 
@@ -110,19 +117,31 @@ export function renderBrief(d: BriefData): { text: string; keyboard: Keyboard } 
 
   sec("🚨 <b>Overdue</b>", cap(g.overdue, 8));
 
-  const todays = d.events.filter((e) => eventDay(e) === d.today);
-  if (todays.length) {
-    const conflicts = findConflicts(todays);
-    out.push("📅 <b>Today's schedule</b>\n" + todays.map((e) => {
+  // Today's schedule: calendar events plus today's timed Notion events, in time order, with clash detection across both.
+  const items: { ce: CalEvent; line: (clash: boolean) => string }[] = d.events.filter((e) => eventDay(e) === d.today).map((e) => ({
+    ce: e,
+    line: (clash) => {
       const time = e.allDay ? "All day" : `${formatQatarTime(e.start)}–${formatQatarTime(e.end)}`;
       const link = e.link ? `<a href="${escapeHtml(e.link)}">${escapeHtml(e.title)}</a>` : escapeHtml(e.title);
-      return `• ${time} ${link}${e.location ? ` @ ${escapeHtml(e.location)}` : ""}${conflicts.has(e.id) ? " ⚠️ clash" : ""}`;
-    }).join("\n"));
+      return `• ${time} ${link}${e.location ? ` @ ${escapeHtml(e.location)}` : ""}${clash ? " ⚠️ clash" : ""}`;
+    },
+  }));
+  for (const t of g.today.filter(isTimedEvent)) {
+    const title = escapeHtml(collapse(t.title, 90));
+    items.push({
+      ce: { id: t.id, title: t.title, start: qatarInstant(d.today, t.scheduledTime!).toISOString(), end: qatarInstant(d.today, t.scheduledEnd ?? t.scheduledTime!, t.scheduledEnd ? 0 : 30).toISOString(), allDay: false },
+      line: (clash) => `• ${t.scheduledEnd ? `${t.scheduledTime}–${t.scheduledEnd}` : t.scheduledTime} 🗓 ${t.url ? `<a href="${escapeHtml(t.url)}">${title}</a>` : title}${clash ? " ⚠️ clash" : ""}`,
+    });
+  }
+  items.sort((a, b) => Date.parse(a.ce.start) - Date.parse(b.ce.start));
+  if (items.length) {
+    const conflicts = findConflicts(items.map((i) => i.ce));
+    out.push("📅 <b>Today's schedule</b>\n" + items.map((i) => i.line(conflicts.has(i.ce.id))).join("\n"));
   } else if (d.health.find((h) => h.source === "calendar")?.kind === "not_configured") {
     // stay quiet: surfaced under Heads-up
   } else if (!problems.some((p) => p.startsWith("Calendar"))) out.push("📅 <b>Today's schedule</b>\nNothing scheduled.");
 
-  sec("📍 <b>Due today</b>", cap(g.today, 8, false));
+  sec("📍 <b>Due today</b>", cap(dueToday, 8, false));
 
   const upcomingEvents = d.events.filter((e) => { const dd = eventDay(e); return dd > d.today && dd <= addDays(d.today, 7); }).slice(0, 6);
   sec("🗓 <b>Next 7 days</b>", [
@@ -173,9 +192,9 @@ export function renderBrief(d: BriefData): { text: string; keyboard: Keyboard } 
 
 export async function loadBriefData(env: Env, now: Date, late: boolean): Promise<BriefData> {
   const today = qatarDate(now);
-  const rows = await all<{ page_id: string; title: string; due: string | null; scheduled: string | null; priority: Priority; url: string | null }>(
-    env.DB, "SELECT page_id,title,due,scheduled,priority,url FROM task_cache");
-  const tasks: Task[] = rows.map((r) => ({ id: r.page_id, title: r.title, due: r.due, scheduled: r.scheduled, priority: r.priority, url: r.url ?? undefined }));
+  const rows = await all<{ page_id: string; title: string; due: string | null; scheduled: string | null; scheduled_time: string | null; scheduled_end: string | null; priority: Priority; url: string | null }>(
+    env.DB, "SELECT page_id,title,due,scheduled,scheduled_time,scheduled_end,priority,url FROM task_cache");
+  const tasks: Task[] = rows.map((r) => ({ id: r.page_id, title: r.title, due: r.due, scheduled: r.scheduled, scheduledTime: r.scheduled_time, scheduledEnd: r.scheduled_end, priority: r.priority, url: r.url ?? undefined }));
   const health = await loadHealth(env.DB, now);
   const snap = async (s: string) => (await env.DB.prepare("SELECT payload FROM snapshots WHERE source=?").bind(s).first<{ payload: string }>())?.payload;
   const events = JSON.parse((await snap("calendar")) ?? "[]") as CalEvent[];

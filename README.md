@@ -27,7 +27,7 @@ Late policy: delivered late (marked) until 12:00, then skipped with a one-line n
 
 ## Telegram commands
 `/brief` fresh briefing · `/today` · `/week` · `/tasks` (paged) · `/notices` · `/email` · `/add <task> [by date] [!high]` · `/done <text>` · `/snooze <text> [to date]` · `/status` (integration + delivery health) · `/settings` (`time HH:MM`, `ai on|off`) · `/help`.
-Natural language works too: “remind me to finish physics by Thursday”, “what assessments do I have next week?”, “what emails need a response?”, “move my maths practice to tomorrow”. Ambiguous or state-changing requests ask for confirmation; the ✅ Done buttons on briefings work exactly as before. Only your private chat is accepted.
+Natural language works too: “remind me to finish physics by Thursday”, “I have a meeting with Mr Smith at 11:40 tomorrow” (adds a timed event to Notion; also “schedule dentist Thursday at 3pm for 1 hour”), “what assessments do I have next week?”, “what emails need a response?”, “move my maths practice to tomorrow”. Ambiguous or state-changing requests ask for confirmation; the ✅ Done buttons on briefings work exactly as before. Only your private chat is accepted.
 
 ## Develop
 ```bash

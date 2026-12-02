@@ -11,7 +11,7 @@ Everything below is **free**. Nothing here enables billing. Steps marked 👤 ne
 cd worker && npm ci
 npx wrangler login                      # opens a browser; or export CLOUDFLARE_API_TOKEN
 npx wrangler d1 create morning-brief     # copy database_id into wrangler.toml
-npx wrangler d1 migrations apply morning-brief --remote
+npx wrangler d1 migrations apply morning-brief --remote   # also re-run after every upgrade that adds a migration, before `wrangler deploy`
 ```
 
 ## 2. Secrets 👤 (encrypted platform secrets – never commit)

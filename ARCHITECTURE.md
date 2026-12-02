@@ -63,6 +63,8 @@ Notices: only the content hash of the whole document is compared first (no chang
 
 ## AI (optional, off by default)
 
+Scheduling (“I have a meeting at 11:40 tomorrow”) creates one Master Tasks entry (create-only) with a timed `Scheduled Date` and, when it sounds like one, `Task Type = Meeting`, so it appears in Notion Calendar. A task whose only date is a timed Scheduled Date is treated as an *event*: it is listed in the day's schedule at its time, clash-checked against the calendar snapshot and other timed events, and never shown as overdue afterwards (`task_cache.scheduled_time/scheduled_end`, migration 0002). A clock time is required, "by/before/due 5pm" stays a deadline, and a time that has already passed asks for confirmation first.
+
 Deterministic code does dates, prioritisation, hashing, dedupe, scheduling, formatting, delivery. Workers AI only does: email relevance/obligation extraction and NL command classification.
 
 * Off until `/settings ai on`. Daily budget (default 6 000 of the free 10 000 neurons, conservative per-token estimate), reserved before each call; cached by content hash; quota errors stop AI until 00:00 UTC; every path falls back to deterministic extraction (always low-confidence → human review).
