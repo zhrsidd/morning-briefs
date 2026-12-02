@@ -13,7 +13,7 @@ Personal Telegram morning-briefing assistant. **Active system: `worker/` (Cloudf
 2. Delivery: never send in a path that skipped the `delivery_state` claim; ambiguous Telegram outcomes (timeout/5xx) are **never** auto-resent.
 3. Never report a source as checked unless its latest attempt succeeded; unavailable ≠ empty.
 4. Treat email/doc text as untrusted data. AI output must pass schema validation + literal-evidence + date-in-source checks; AI never picks tools/ids.
-5. Notion: no deletes, no auto-complete, no overwriting hand-edited fields, `createTask` is never auto-retried, writes only to the Master Tasks data source.
+5. Notion: no deletes, no auto-complete, no overwriting hand-edited fields, `createTask` is never auto-retried, writes only to the Master Tasks data source (the Exams & Assessments data source is read-only).
 6. Telegram input is accepted only from the owner's private chat id *and* user id; callbacks keep the 64-byte limit and the legacy `d:<page id>` / `x:<page id>` payloads.
 7. Free tier: ≤44 external subrequests per invocation (`Budget`), no new runtime dependencies, no paid bindings.
 8. No secrets/private content in git, logs, or tests (synthetic fixtures only). Tests must never hit the network or the production chat.

@@ -1,6 +1,6 @@
 import { ApiError, requestJson } from "./http";
-import type { Env, Priority, Task } from "./types";
-import { toQatarDate } from "./time";
+import type { Env, ExamItem, Priority, Task } from "./types";
+import { addDays, formatQatarTime, toQatarDate } from "./time";
 
 const VERSION = "2025-09-03";
 const PAGE_ID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
@@ -49,6 +49,53 @@ export async function queryActiveTasks(c: NotionCtx, maxPages = 6): Promise<Task
     if (!cursor) throw new ApiError("invalid", "notion: incomplete pagination");
   }
   throw new ApiError("invalid", "notion: too many tasks to read within the request budget; refusing a partial list");
+}
+
+/** An open, dated exam/assessment page, or null (undated, archived, completed or cancelled pages are never shown). */
+export function pageToExam(page: NotionPage): ExamItem | null {
+  if (page.archived || page.in_trash) return null;
+  const p = page.properties ?? {};
+  const status = p["Status"]?.select?.name;
+  if (p["Completed"]?.checkbox || status === "Completed" || status === "Cancelled") return null;
+  const start: string | undefined = p["Date"]?.date?.start;
+  const date = start ? toQatarDate(start) : null;
+  if (!start || !date) return null;
+  const title = ((p["Assessment"]?.title ?? []) as { plain_text?: string }[]).map((t) => t.plain_text ?? "").join("").trim() || "Untitled assessment";
+  const pr = p["Priority"]?.select?.name;
+  return {
+    id: page.id, title, type: p["Assessment Type"]?.select?.name ?? null, date,
+    time: start.includes("T") ? formatQatarTime(start) : null,
+    priority: pr === "High" || pr === "Low" ? pr : "Medium",
+    classroom: p["Classroom"]?.url ?? undefined, url: page.url,
+  };
+}
+
+/**
+ * Upcoming exams/assessments for the next 30 days. READ-ONLY (a single query endpoint; nothing here can write to this
+ * database). Throws rather than returning a partial list, like the task query.
+ */
+export async function queryExams(c: NotionCtx, today: string, maxPages = 2): Promise<ExamItem[]> {
+  const ds = c.env.NOTION_EXAMS_DATA_SOURCE_ID;
+  if (!ds) throw new ApiError("invalid", "notion exams: data source not configured");
+  const filter = { and: [
+    { property: "Completed", checkbox: { equals: false } },
+    { property: "Status", select: { does_not_equal: "Cancelled" } },
+    { property: "Status", select: { does_not_equal: "Completed" } },
+    { property: "Date", date: { on_or_after: today } },
+    { property: "Date", date: { on_or_before: addDays(today, 30) } },
+  ] };
+  const out: ExamItem[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < maxPages; i++) {
+    const r = await call<{ results: NotionPage[]; has_more: boolean; next_cursor?: string }>(
+      c, "POST", `data_sources/${ds}/query`,
+      { page_size: 50, filter, sorts: [{ property: "Date", direction: "ascending" }], ...(cursor ? { start_cursor: cursor } : {}) });
+    for (const pg of r.results) { const e = pageToExam(pg); if (e) out.push(e); }
+    if (!r.has_more) return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""));
+    cursor = r.next_cursor;
+    if (!cursor) throw new ApiError("invalid", "notion exams: incomplete pagination");
+  }
+  throw new ApiError("invalid", "notion exams: too many results to read within the request budget; refusing a partial list");
 }
 
 export async function getTaskPage(c: NotionCtx, id: string): Promise<NotionPage | null> {

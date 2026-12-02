@@ -21,6 +21,7 @@ npx wrangler secret put TELEGRAM_CHAT_ID
 npx wrangler secret put NOTION_API_KEY
 npx wrangler secret put NOTION_DATA_SOURCE_ID    # Master Tasks data-source id (kept out of git)
 npx wrangler secret put NOTION_DB_URL            # link shown under the briefing
+npx wrangler secret put NOTION_EXAMS_DATA_SOURCE_ID   # optional: Exams & Assessments data-source id (read-only); in Notion open the database, ••• → Connections, and add the same integration first
 npx wrangler secret put NOTICES_DOC_ID           # id from the notices Google Doc URL
 npx wrangler secret put TELEGRAM_WEBHOOK_SECRET   # 32+ chars: A-Z a-z 0-9 _ -  (new value; do not reuse the Vercel one if you want clean rollback)
 npx wrangler secret put ADMIN_TOKEN               # 32+ random chars; protects /admin/*

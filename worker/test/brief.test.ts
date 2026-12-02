@@ -7,8 +7,8 @@ import { splitMessage } from "../src/telegram";
 const now = new Date("2026-12-01T03:00:00Z");
 const task = (id: string, title: string, due: string | null, priority: Task["priority"] = "Medium"): Task => ({ id, title, due, scheduled: null, priority });
 const okHealth = (over: Partial<Record<string, SourceHealth["kind"]>> = {}): SourceHealth[] =>
-  (["notion", "calendar", "notices", "gmail"] as const).map((s) => ({ source: s, kind: over[s] ?? "ok", lastSuccess: now.toISOString() }));
-const base = (o: Partial<BriefData> = {}): BriefData => ({ now, today: "2026-12-01", tasks: [], tasksHealthy: true, events: [], notices: { fresh: [], upcoming: [], removed: 0 }, emails: [], review: [], health: okHealth(), late: false, noticesUrl: "https://docs/x", notionUrl: "https://notion/x", ...o });
+  (["notion", "calendar", "notices", "gmail", "exams"] as const).map((s) => ({ source: s, kind: over[s] ?? "ok", lastSuccess: now.toISOString() }));
+const base = (o: Partial<BriefData> = {}): BriefData => ({ now, today: "2026-12-01", tasks: [], tasksHealthy: true, events: [], notices: { fresh: [], upcoming: [], removed: 0 }, emails: [], review: [], exams: [], health: okHealth(), late: false, noticesUrl: "https://docs/x", notionUrl: "https://notion/x", ...o });
 
 describe("task grouping (Qatar dates)", () => {
   it("buckets overdue / today / week / later / undated-high", () => {

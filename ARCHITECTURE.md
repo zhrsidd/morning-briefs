@@ -54,6 +54,7 @@ State lives in `briefing_runs` (one row per Qatar date – the primary key is th
 | Source | Direct (preferred) | Fallback |
 |---|---|---|
 | Notion Master Tasks | Notion API (integration token) | last cached tasks, flagged |
+| Notion Exams & Assessments | Notion API, read-only query of open items in the next 30 days (`NOTION_EXAMS_DATA_SOURCE_ID`) | last good snapshot, flagged; "not connected" when the secret is unset |
 | Calendar / Notices Doc / Gmail | Google OAuth refresh token, read-only scopes | signed `POST /ingest/{calendar,notices,gmail}` from Apps Script or the existing ChatGPT automation (accepted if ≤ 26 h old) |
 
 Each source records `last_attempt/last_success/last_change`, a failure class (`auth`, `rate_limit`, `network`, `timeout`, `server`, `config`, `invalid`) and a consecutive-failure count. The brief maps this to: ✅ checked · ✅ checked, no changes · ⚠️ stale (>36 h) · 🔑 sign-in needed · ⏳ rate-limited · ❌ failed · ⚪ not connected. A failed latest attempt always wins over an older success.

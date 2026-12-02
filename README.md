@@ -1,6 +1,6 @@
 # Morning Briefings
 
-Private personal academic assistant delivered through your existing Telegram bot: a concise 06:00 (Asia/Qatar) briefing from Notion Master Tasks, Google Calendar, the Year 12 Form Time Notices document and Gmail, plus interactive Telegram commands.
+Private personal academic assistant delivered through your existing Telegram bot: a concise 06:00 (Asia/Qatar) briefing from Notion Master Tasks, the Notion Exams & Assessments database, Google Calendar, the Year 12 Form Time Notices document and Gmail, plus interactive Telegram commands.
 
 ## Status — read this first
 

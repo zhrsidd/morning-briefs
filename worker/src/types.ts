@@ -15,12 +15,26 @@ export interface Env {
   DELIVERY_MODE: string;
   NOTION_DATA_SOURCE_ID: string;
   NOTION_DB_URL: string;
+  /** Exams & Assessments data source (read-only). Optional: without it the source shows "not connected". */
+  NOTION_EXAMS_DATA_SOURCE_ID?: string;
   NOTICES_DOC_ID: string;
   AI_MODEL: string;
 }
 
-export type SourceName = "notion" | "calendar" | "notices" | "gmail";
+export type SourceName = "notion" | "calendar" | "notices" | "gmail" | "exams";
 export type Priority = "High" | "Medium" | "Low";
+
+/** An upcoming exam/test/mock from the Exams & Assessments database (read-only; never written back). */
+export interface ExamItem {
+  id: string;
+  title: string;
+  type: string | null;      // Exam | Test | Mock | Quiz | Other
+  date: string;             // Qatar date
+  time: string | null;      // Qatar HH:MM when the Notion date carries a time
+  priority: Priority;
+  classroom?: string;
+  url?: string;
+}
 
 export interface Task {
   id: string;

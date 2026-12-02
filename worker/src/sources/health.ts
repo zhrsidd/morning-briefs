@@ -2,7 +2,7 @@ import { all, one, run } from "../db";
 import type { ApiError } from "../http";
 import type { HealthKind, SourceHealth, SourceName } from "../types";
 
-export const SOURCES: SourceName[] = ["notion", "calendar", "notices", "gmail"];
+export const SOURCES: SourceName[] = ["notion", "calendar", "notices", "gmail", "exams"];
 export const STALE_AFTER_MS = 36 * 3600_000;
 
 export async function recordSuccess(db: D1Database, source: SourceName, changed: boolean, now: Date, detail?: string) {

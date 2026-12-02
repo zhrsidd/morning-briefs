@@ -64,6 +64,17 @@ export async function collectStage(ctx: StageCtx): Promise<StageResult> {
     await recordSuccess(env.DB, "notion", changed, now, `${tasks.length} active tasks`);
   }, failures, retryable);
 
+  // Exams & Assessments database (read-only): upcoming items for the next 30 days. A snapshot keeps the last good copy.
+  await isolate(ctx, "exams", async () => {
+    if (!env.NOTION_EXAMS_DATA_SOURCE_ID) { await recordNotConfigured(env.DB, "exams", now, "NOTION_EXAMS_DATA_SOURCE_ID not set"); return; }
+    const items = await notion.queryExams({ env, fetchImpl: ctx.fetchImpl, sleep: ctx.sleep, onAttempt: budget.spend }, today);
+    const payload = JSON.stringify(items);
+    const hash = await sha256Hex(payload);
+    const prev = await getSnapshot(env.DB, "exams");
+    if (prev?.hash !== hash) await putSnapshot(env.DB, "exams", hash, payload, now);
+    await recordSuccess(env.DB, "exams", prev?.hash !== hash, now, `${items.length} upcoming`);
+  }, failures, retryable);
+
   // Calendar: today .. +8 days (Qatar-local)
   await isolate(ctx, "calendar", async () => {
     const r = await googleOrIngest(ctx, "calendar",

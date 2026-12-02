@@ -1,5 +1,5 @@
 import { aiUsageToday } from "./ai";
-import { groupTasks, healthLines, taskLine, loadBriefData, renderBrief } from "./brief";
+import { examLine, groupTasks, healthLines, taskLine, loadBriefData, renderBrief } from "./brief";
 import { all, one, run } from "./db";
 import { ApiError } from "./http";
 import * as notion from "./notion";
@@ -10,7 +10,7 @@ import { activeNotices, extractUpcoming } from "./sources/notices";
 import { loadHealth } from "./sources/health";
 import { answerCallback as ackCb, editKeyboard as editKb, editMessage as editMsg, isAuthorized, sendMessage, splitMessage, type Keyboard, type TgUpdate } from "./telegram";
 import { addDays, formatDay, parseNaturalDate, qatarDate } from "./time";
-import type { Env, Task } from "./types";
+import type { Env, ExamItem, Task } from "./types";
 import { collapse, escapeHtml, randomToken } from "./util";
 
 export interface CmdDeps { fetchImpl?: typeof fetch; sleep?: (ms: number) => Promise<void>; now?: Date }
@@ -150,8 +150,14 @@ async function showWeek(env: Env, now: Date, deps: CmdDeps, onlyAssess = false, 
   const re = /\b(test|exam|assess|quiz|coursework|essay|presentation|paper|mock|deadline)\b/i;
   const inRange = tasks.filter((t) => { const d = t.due ?? t.scheduled; return d && d >= from && d <= to && (!onlyAssess || re.test(t.title)); })
     .sort((a, b) => (a.due ?? a.scheduled ?? "").localeCompare(b.due ?? b.scheduled ?? ""));
+  // Assessments also come from the Exams & Assessments database (last good snapshot; read-only, no live call here).
+  const exams = onlyAssess
+    ? (JSON.parse((await env.DB.prepare("SELECT payload FROM snapshots WHERE source='exams'").first<{ payload: string }>())?.payload ?? "[]") as ExamItem[])
+        .filter((e) => e.date >= from && e.date <= to).sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""))
+    : [];
   const title = onlyAssess ? `🧪 <b>Assessments & deadlines ${formatDay(from)} – ${formatDay(to)}</b>` : `🗓 <b>Next 7 days</b>`;
-  await reply(env, `${title}${cachedNote(cached)}\n` + (inRange.length ? inRange.map((t) => taskLine(t, today)).join("\n") : "Nothing found."), inRange.slice(0, 6).map((t) => [{ text: `✅ ${collapse(t.title, 40)}`, callback_data: `d:${t.id}` }]), deps);
+  const lines = [...exams.map((e) => examLine(e, today)), ...inRange.map((t) => taskLine(t, today))];
+  await reply(env, `${title}${cachedNote(cached)}\n` + (lines.length ? lines.join("\n") : "Nothing found."), inRange.slice(0, 6).map((t) => [{ text: `✅ ${collapse(t.title, 40)}`, callback_data: `d:${t.id}` }]), deps);
 }
 
 async function showEmail(env: Env, deps: CmdDeps) {
