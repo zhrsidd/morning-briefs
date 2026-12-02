@@ -3,7 +3,7 @@ import { loadHealth } from "./sources/health";
 import { activeNotices, extractUpcoming } from "./sources/notices";
 import type { Keyboard } from "./telegram";
 import { addDays, diffDays, formatDay, formatQatarTime, qatarDate } from "./time";
-import type { CalEvent, Env, HealthKind, Priority, SourceHealth, Task } from "./types";
+import type { CalEvent, Env, ExamItem, HealthKind, Priority, SourceHealth, Task } from "./types";
 import { collapse, escapeHtml } from "./util";
 import { pendingReview } from "./obligations";
 
@@ -16,6 +16,7 @@ export interface BriefData {
   notices: { fresh: { topic: string; date: string; summary: string; amended: boolean }[]; upcoming: { date: string; topic: string }[]; removed: number };
   emails: { subject: string; domain: string; link: string; needsResponse: boolean }[];
   review: { id: number; title: string; due: string | null; note: string | null; link: string | null }[];
+  exams: ExamItem[];
   health: SourceHealth[];
   late: boolean;
   noticesUrl: string;
@@ -56,7 +57,15 @@ const HEALTH_LABEL: Record<HealthKind, string> = {
   ok: "✅ checked", no_change: "✅ checked, no changes", stale: "⚠️ stale", partial: "⚠️ partial", auth: "🔑 sign-in needed",
   rate_limit: "⏳ rate-limited", failed: "❌ check failed", not_configured: "⚪ not connected",
 };
-const SOURCE_LABEL = { notion: "Notion tasks", calendar: "Calendar", notices: "Notices", gmail: "Email" } as const;
+const SOURCE_LABEL = { notion: "Notion tasks", calendar: "Calendar", notices: "Notices", gmail: "Email", exams: "Exams" } as const;
+
+/** One exam/assessment line with a countdown ("today", "tomorrow", "in 7d"). */
+export const examLine = (e: ExamItem, today: string): string => {
+  const n = diffDays(e.date, today);
+  const rel = n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n}d`;
+  const title = escapeHtml(collapse(e.title, 80));
+  return `• ${e.priority === "High" ? "🔴 " : ""}${e.url ? `<a href="${escapeHtml(e.url)}">${title}</a>` : title} — ${escapeHtml(e.type ?? "Assessment")} <i>(${formatDay(e.date)}${e.time ? " " + e.time : ""}, ${rel})</i>`;
+};
 
 function ago(iso: string | null, now: Date): string {
   if (!iso) return "never";
@@ -121,6 +130,14 @@ export function renderBrief(d: BriefData): { text: string; keyboard: Keyboard } 
     ...upcomingEvents.map((e) => `• 📆 ${escapeHtml(collapse(e.title, 70))} <i>(${formatDay(eventDay(e))}${e.allDay ? "" : " " + formatQatarTime(e.start)})</i>`),
   ]);
 
+  const exams = d.exams.filter((e) => e.date >= d.today && e.date <= addDays(d.today, 14))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""));
+  if (exams.length) {
+    const lines = exams.slice(0, 6).map((e) => examLine(e, d.today));
+    if (exams.length > 6) lines.push(`…and ${exams.length - 6} more in Notion.`);
+    out.push(`📝 <b>Exams &amp; assessments</b>\n${lines.join("\n")}`);
+  }
+
   if (d.emails.length) {
     out.push("📧 <b>Important email</b>\n" + d.emails.slice(0, 5).map((m) =>
       `• ${m.needsResponse ? "↩️ " : ""}<a href="${escapeHtml(m.link)}">${escapeHtml(collapse(m.subject, 80))}</a> <i>(${escapeHtml(m.domain)})</i>`).join("\n"));
@@ -162,6 +179,7 @@ export async function loadBriefData(env: Env, now: Date, late: boolean): Promise
   const health = await loadHealth(env.DB, now);
   const snap = async (s: string) => (await env.DB.prepare("SELECT payload FROM snapshots WHERE source=?").bind(s).first<{ payload: string }>())?.payload;
   const events = JSON.parse((await snap("calendar")) ?? "[]") as CalEvent[];
+  const exams = JSON.parse((await snap("exams")) ?? "[]") as ExamItem[];
 
   const notices = await activeNotices(env.DB);
   // Fresh = not yet announced, or announced in today's own briefing (so /brief re-runs stay consistent).
@@ -175,7 +193,7 @@ export async function loadBriefData(env: Env, now: Date, late: boolean): Promise
   const removed = (await env.DB.prepare("SELECT COUNT(*) AS n FROM notices WHERE status='removed' AND last_seen >= ?").bind(new Date(now.getTime() - 36 * 3600_000).toISOString()).first<{ n: number }>())?.n ?? 0;
 
   return {
-    now, today, tasks, tasksHealthy: !!health.find((h) => h.source === "notion")?.lastSuccess, events, late, health, emails, review,
+    now, today, tasks, tasksHealthy: !!health.find((h) => h.source === "notion")?.lastSuccess, events, exams, late, health, emails, review,
     notices: {
       fresh: fresh.map((n) => ({ topic: n.topic, date: n.date_text, summary: n.summary, amended: amendedKeys.has(`${n.date_text}|${n.staff}|${n.topic}`.toLowerCase().replace(/\s+/g, " ").trim()) })),
       upcoming: upcoming.slice(0, 6), removed,

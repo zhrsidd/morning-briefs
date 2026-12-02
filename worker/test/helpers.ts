@@ -57,6 +57,29 @@ export function notionPage(id: string, title: string, o: { due?: string; schedul
 export const notionQuery = (pages: unknown[]): Handler => (u, i) =>
   u.hostname === "api.notion.com" && u.pathname.endsWith("/query") && i.method === "POST" ? jsonRes({ results: pages, has_more: false }) : undefined;
 
+export const EXAMS_DS = "11111111-eeee-4444-8888-000000000000";
+
+/** A page of the (synthetic) Exams & Assessments data source. */
+export function examPage(id: string, title: string, o: { date?: string | null; type?: string; priority?: string; done?: boolean; status?: string; classroom?: string; archived?: boolean } = {}) {
+  return {
+    id, url: `https://notion.so/${id}`, archived: o.archived ?? false, in_trash: false,
+    parent: { type: "data_source_id", data_source_id: EXAMS_DS },
+    properties: {
+      Assessment: { title: [{ plain_text: title }] },
+      "Assessment Type": { select: o.type ? { name: o.type } : null },
+      Date: { date: o.date === null ? null : { start: o.date ?? "2026-12-08" } },
+      Status: { select: { name: o.status ?? "Upcoming" } },
+      Completed: { checkbox: o.done ?? false },
+      Priority: { select: o.priority ? { name: o.priority } : null },
+      Classroom: { url: o.classroom ?? null },
+    },
+  };
+}
+
+/** Answers only queries against the exams data source, so a tasks query is never satisfied by it. */
+export const examsQuery = (pages: unknown[]): Handler => (u, i) =>
+  u.hostname === "api.notion.com" && u.pathname === `/v1/data_sources/${EXAMS_DS}/query` && i.method === "POST" ? jsonRes({ results: pages, has_more: false }) : undefined;
+
 export const noSleep = async () => undefined;
 
 /** Fake Workers AI that records calls and returns a scripted answer. */
