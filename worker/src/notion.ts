@@ -32,8 +32,13 @@ export function pageToTask(page: NotionPage): Task | null {
     id: page.id, title, priority, url: page.url,
     due: p["Due Date"]?.date?.start ? toQatarDate(p["Due Date"].date.start) : null,
     scheduled: p["Scheduled Date"]?.date?.start ? toQatarDate(p["Scheduled Date"].date.start) : null,
+    scheduledTime: timeOf(p["Scheduled Date"]?.date?.start),
+    scheduledEnd: timeOf(p["Scheduled Date"]?.date?.end),
   };
 }
+
+/** Qatar HH:MM of a Notion date value that carries a time; null for date-only values. */
+const timeOf = (v: unknown): string | null => (typeof v === "string" && v.includes("T") ? formatQatarTime(v) : null);
 
 /** All incomplete tasks. Throws rather than returning a partial list (a partial list would silently hide tasks). */
 export async function queryActiveTasks(c: NotionCtx, maxPages = 6): Promise<Task[]> {
@@ -125,13 +130,18 @@ export async function setDueDate(c: NotionCtx, id: string, date: string): Promis
   return "ok";
 }
 
-export interface NewTask { title: string; due: string | null; priority: Priority; taskType?: string; link?: string; notes?: string; inbox?: boolean; status?: string }
+export interface NewTask {
+  title: string; due: string | null; priority: Priority; taskType?: string; link?: string; notes?: string; inbox?: boolean; status?: string;
+  /** Timed Scheduled Date for calendar-like entries: ISO datetimes with the Qatar offset (+03:00). */
+  scheduled?: { start: string; end?: string };
+}
 
 export function newTaskProperties(t: NewTask): Record<string, unknown> {
   const props: Record<string, unknown> = {
     "Task Name": { title: [{ text: { content: t.title.slice(0, 200) } }] },
     Priority: { select: { name: t.priority } },
     ...(t.due ? { "Due Date": { date: { start: t.due } } } : {}),
+    ...(t.scheduled ? { "Scheduled Date": { date: { start: t.scheduled.start, ...(t.scheduled.end ? { end: t.scheduled.end } : {}) } } } : {}),
     ...(t.taskType ? { "Task Type": { select: { name: t.taskType } } } : {}),
     ...(t.link ? { Document: { url: t.link } } : {}),
     ...(t.notes ? { Notes: { rich_text: [{ text: { content: t.notes.slice(0, 1800) } }] } } : {}),

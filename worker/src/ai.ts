@@ -82,7 +82,15 @@ export async function aiJson<T>(env: Env, settings: Pick<Settings, "aiEnabled" |
     const out = await env.AI.run(env.AI_MODEL as never, {
       messages: [{ role: "system", content: req.system }, { role: "user", content: req.user }],
       max_tokens: req.maxTokens, temperature: 0,
+      // gemma-4 is a reasoning model: by default it spends the whole max_tokens budget on hidden reasoning_content and
+      // returns an empty answer (finish_reason "length"). We only need a short JSON object, so turn thinking off.
+      chat_template_kwargs: { enable_thinking: false },
     } as never);
+    // Replace the pessimistic up-front reservation with the neurons the API reports, so the daily budget tracks real use.
+    const actual = (out as { usage?: { neurons?: unknown } } | null)?.usage?.neurons;
+    if (typeof actual === "number" && Number.isFinite(actual) && actual >= 0) {
+      await run(env.DB, "UPDATE ai_usage SET est_neurons=MAX(0, est_neurons - ? + ?) WHERE day=?", est, Math.ceil(actual), day(now));
+    }
     const value = req.validate(responseText(out));
     if (!value) {
       await run(env.DB, "UPDATE ai_usage SET failures=failures+1 WHERE day=?", day(now));

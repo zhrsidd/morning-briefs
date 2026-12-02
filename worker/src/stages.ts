@@ -49,15 +49,15 @@ export async function collectStage(ctx: StageCtx): Promise<StageResult> {
   // Notion tasks (the only source that must be read live; the cache is the degraded fallback)
   await isolate(ctx, "notion", async () => {
     const tasks = await notion.queryActiveTasks({ env, fetchImpl: ctx.fetchImpl, sleep: ctx.sleep, onAttempt: budget.spend });
-    const payload = JSON.stringify(tasks.map((t) => [t.id, t.title, t.due, t.scheduled, t.priority]).sort());
+    const payload = JSON.stringify(tasks.map((t) => [t.id, t.title, t.due, t.scheduled, t.scheduledTime ?? null, t.scheduledEnd ?? null, t.priority]).sort());
     const hash = await sha256Hex(payload);
     const prev = await getSnapshot(env.DB, "tasks");
     const changed = prev?.hash !== hash;
     if (changed) {
       await env.DB.batch([
         env.DB.prepare("DELETE FROM task_cache"),
-        ...tasks.map((t) => env.DB.prepare("INSERT INTO task_cache (page_id,title,due,scheduled,priority,url,updated_at) VALUES (?,?,?,?,?,?,?)")
-          .bind(t.id, t.title, t.due, t.scheduled, t.priority, t.url ?? null, now.toISOString())),
+        ...tasks.map((t) => env.DB.prepare("INSERT INTO task_cache (page_id,title,due,scheduled,scheduled_time,scheduled_end,priority,url,updated_at) VALUES (?,?,?,?,?,?,?,?,?)")
+          .bind(t.id, t.title, t.due, t.scheduled, t.scheduledTime ?? null, t.scheduledEnd ?? null, t.priority, t.url ?? null, now.toISOString())),
       ]);
       await putSnapshot(env.DB, "tasks", hash, JSON.stringify({ n: tasks.length }), now);
     }

@@ -11,7 +11,7 @@ Everything below is **free**. Nothing here enables billing. Steps marked 👤 ne
 cd worker && npm ci
 npx wrangler login                      # opens a browser; or export CLOUDFLARE_API_TOKEN
 npx wrangler d1 create morning-brief     # copy database_id into wrangler.toml
-npx wrangler d1 migrations apply morning-brief --remote
+npx wrangler d1 migrations apply morning-brief --remote   # also re-run after every upgrade that adds a migration, before `wrangler deploy`
 ```
 
 ## 2. Secrets 👤 (encrypted platform secrets – never commit)
@@ -69,4 +69,5 @@ Gmail scope note: `gmail.readonly` is the narrowest scope that supports search +
 * **Retention** (automatic, daily): AI cache 30 d, error log 30 d, processed updates 7 d, emails 120 d, delivery attempts 90 d, removed/superseded notices 90 d, dismissed obligations 180 d.
 * **Logs**: `npx wrangler tail`; structured, redacted; D1 `error_log` keeps 30 days.
 * **CPU limit**: Free Workers allow 10 ms CPU per invocation. Parsing a 100-task Notion page is normally 2–4 ms; if `/admin/status` shows a stage repeatedly `retry/failed` with `exceededCpu` in `wrangler tail`, the lease recovery will keep re-trying but the real fix is either splitting collect further or the $5 Workers Paid plan. **This is a billing decision for you; the system never enables it.**
+* **AI model**: `@cf/google/gemma-4-26b-a4b-it` is a *reasoning* model. The Worker sends `chat_template_kwargs: {enable_thinking: false}` so a short JSON answer fits in `max_tokens` (without it the model spends every token on hidden reasoning and returns an empty answer). The daily AI budget is reconciled with the neurons the API reports (`usage.neurons`). If you change `AI_MODEL`, check the new model accepts or ignores that parameter.
 * **Troubleshooting**: `/status` in Telegram; `/admin/status`; `/admin/webhook-info` (pending updates, last Telegram error); 403 on webhook → secret mismatch; `🔑 sign-in needed` → refresh token revoked/expired → redo consent.

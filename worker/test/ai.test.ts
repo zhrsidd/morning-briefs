@@ -99,6 +99,33 @@ describe("AI usage budget, cache and quota handling", () => {
     const out = await extractFromEmail(env, settings, now, today, email());
     expect(out.usedAi).toBe(false);
   });
+  // Real shape of @cf/google/gemma-4-26b-a4b-it (a reasoning model): OpenAI-style chat.completion with reasoning_content.
+  const chat = (content: string, extra: Record<string, unknown> = {}) => ({ id: "x", object: "chat.completion", choices: [{ index: 0, message: { role: "assistant", content, reasoning_content: "" }, finish_reason: "stop" }], usage: { completion_tokens: 29, neurons: 2.8 }, ...extra });
+  const recordingAi = (out: unknown) => { const inputs: Record<string, unknown>[] = []; return { inputs, ai: { run: async (_m: string, input: Record<string, unknown>) => { inputs.push(input); return out; } } as unknown as Ai }; };
+  it("turns the model's hidden reasoning off, so a small max_tokens is enough for the JSON answer", async () => {
+    const { ai, inputs } = recordingAi(chat('{"a":1}'));
+    await aiJson(makeEnv({ AI: ai }), settings, now, req());
+    expect(inputs[0]).toMatchObject({ chat_template_kwargs: { enable_thinking: false }, max_tokens: 100 });
+  });
+  it("accepts the chat.completion shape, including JSON wrapped in a code fence", async () => {
+    const { ai } = recordingAi(chat('```json\n{"intent":"add","title":"read chapter four"}\n```'));
+    expect(await aiJson(makeEnv({ AI: ai }), settings, now, req())).toMatchObject({ ok: true, value: { intent: "add", title: "read chapter four" } });
+  });
+  it("a reasoning model that runs out of tokens (empty content) is a failure, never cached", async () => {
+    const { ai } = recordingAi({ choices: [{ message: { content: "", reasoning_content: "thinking…" }, finish_reason: "length" }], usage: { neurons: 12.9 } });
+    const env = makeEnv({ AI: ai });
+    expect(await aiJson(env, settings, now, req())).toEqual({ ok: false, reason: "invalid" });
+    expect((await aiUsageToday(env.DB, now)).failures).toBe(1);
+    expect((await all(env.DB, "SELECT * FROM ai_cache")).length).toBe(0);
+  });
+  it("replaces the pessimistic reservation with the neurons the API actually reports", async () => {
+    const { ai } = recordingAi(chat('{"a":1}'));
+    const env = makeEnv({ AI: ai });
+    await aiJson(env, settings, now, req());
+    const used = (await aiUsageToday(env.DB, now)).est_neurons;
+    expect(used).toBeLessThanOrEqual(3); // ceil(2.8), not the ~hundreds reserved up front
+    expect(used).toBeGreaterThan(0);
+  });
   it("counts invalid model output as a failure and does not cache it", async () => {
     const { ai } = fakeAi("not json at all");
     const env = makeEnv({ AI: ai });
